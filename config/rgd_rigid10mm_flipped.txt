@@ -1,0 +1,10 @@
+# Proposed RG-D field-on start with 10.0 mm gaps and the flipped disk-1 frame.
+# Based on rgd_init_disk1.txt, with only disk-3 dZ adjusted to make the second
+# gap 10.0 mm. Use with pede.rigidZ=true; this is not a measured result.
+# sector layer component deltaX[mm] deltaY[mm] deltaZ[mm] rotX[deg] rotY[deg] rotZ[deg]
+0 1 0 0.0084 -3.0022 27.0646 0.0000 0.0000 179.0000
+0 2 0 0.0084 -3.0022 25.1646 0.0000 0.0000 -0.9924
+0 3 0 -0.6331 -3.2734 23.2646 0.0000 0.0000 -0.9587
+0 4 0 0.0000 0.0000 0.0000 0.0000 0.0000 0.0000
+0 5 0 0.0000 0.0000 0.0000 0.0000 0.0000 0.0000
+0 6 0 0.0000 0.0000 0.0000 0.0000 0.0000 0.0000

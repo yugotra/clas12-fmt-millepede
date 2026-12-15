@@ -1,0 +1,9 @@
+# build output
+target/
+__pycache__/
+*.pyc
+.DS_Store
+*.swp
+
+# alignment run directories: Millepede binaries, residual CSVs, pede logs
+work/

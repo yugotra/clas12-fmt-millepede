@@ -1,0 +1,58 @@
+Make the two DC v2 tables optional, so runs without them reconstruct.
+
+/calibration/dc/v2/tdc_cuts and /calibration/dc/v2/t0 have no CCDB assignment covering the RG-A
+spring 2018 range: the run ranges jump from 0-1000 straight to 18000 and above. HitReader
+dereferences both without a null check, so such a run dies with
+
+  java.lang.NullPointerException: Cannot invoke "...IndexedTable.getIntValueByHash(String, long)"
+      because "this.tdccuts" is null
+      at org.jlab.rec.dc.banks.HitReader.fetch_DCHits(HitReader.java:210)
+
+This guards them the way wirestat is already guarded twelve lines earlier, which reproduces the
+behaviour of the coatjava versions that predate the v2 tables: no TDC window cut, and no t0
+correction. Where the values do exist, prefer loading them into CCDB (see ccdb_fixes/README.md);
+this patch is for when that is not possible, and as insurance against the crash returning.
+
+Apply from the coatjava source root:  patch -p1 < dc_v2_tables_optional.patch
+Reverse it with:                      patch -p1 -R < dc_v2_tables_optional.patch
+Then rebuild and deploy: see patches/README.md.
+
+--- a/reconstruction/dc/src/main/java/org/jlab/rec/dc/banks/HitReader.java
++++ b/reconstruction/dc/src/main/java/org/jlab/rec/dc/banks/HitReader.java
+@@ -202,18 +202,15 @@
+             
+             if (passHit && wire != -1 && !(superlayer == 0)) {
+ 
+-                double timeCutMin = 0;
+-                double timeCutMax = 0;
++                boolean passTimingCut = true;
+ 
+-                int region = ((superlayer + 1) / 2);
+-                long hash = IndexedTable.DEFAULT_GENERATOR.hashCode(0,region,wire);
+-                timeCutMin = tdccuts.getIntValueByHash("min", hash);
+-                timeCutMax = tdccuts.getIntValueByHash("max", hash);
+-         
+-                boolean passTimingCut = false;
+-
+-                if (tdc > timeCutMin && tdc < timeCutMax)
+-                    passTimingCut = true;
++                if (tdccuts != null) {   // absent for run periods that predate the v2 tables
++                    int region = ((superlayer + 1) / 2);
++                    long hash = IndexedTable.DEFAULT_GENERATOR.hashCode(0,region,wire);
++                    double timeCutMin = tdccuts.getIntValueByHash("min", hash);
++                    double timeCutMax = tdccuts.getIntValueByHash("max", hash);
++                    passTimingCut = (tdc > timeCutMin && tdc < timeCutMax);
++                }
+                 
+                 if (passTimingCut) { // cut on spurious hits
+                     Hit hit = new Hit(sector, superlayer, layer, wire, tdc, jitter, (index + 1));
+@@ -398,7 +395,8 @@
+                 continue;
+             } 
+             
+-            double T_0 = this.getT0(sector[i], slayer[i], layer[i], wire[i], t0s)[0];
++            double T_0 = (t0s == null) ? 0   // absent for run periods that predate the v2 tables
++                       : this.getT0(sector[i], slayer[i], layer[i], wire[i], t0s)[0];
+             FittedHit hit = new FittedHit(sector[i], slayer[i], layer[i], wire[i], tdc[i], jitter[i], id[i]);
+             hit.set_Id(id[i]);
+             hit.setB(B[i]);

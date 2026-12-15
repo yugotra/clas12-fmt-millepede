@@ -1,0 +1,14 @@
+# RG-D field-on start carrying the ZERO-FIELD disk spacing: gaps 10.33 and 12.139 mm.
+# Same disk-1 frame, dX, dY and rotZ as config/rgd_rigid10mm_flipped.txt, and the same
+# disk-1 dZ anchor; only the internal spacing differs, so a fit from here against a fit
+# from the 10/10 start is a clean test of which spacing the vertex prefers.
+# 10.33 is the three-disk zero-field fit of run 18316;
+# 12.139 is the 846,628-event 2026 zero-field fit of the same run, which agrees with the
+# field-on free-gap value 12.07 to 0.07 mm. Use with pede.rigidZ = true.
+# sector layer component deltaX[mm] deltaY[mm] deltaZ[mm] rotX[deg] rotY[deg] rotZ[deg]
+0 1 0 0.0084 -3.0022 27.0646 0.0000 0.0000 179.0000
+0 2 0 0.0084 -3.0022 25.4946 0.0000 0.0000 -0.9924
+0 3 0 -0.6331 -3.2734 25.7336 0.0000 0.0000 -0.9587
+0 4 0 0.0000 0.0000 0.0000 0.0000 0.0000 0.0000
+0 5 0 0.0000 0.0000 0.0000 0.0000 0.0000 0.0000
+0 6 0 0.0000 0.0000 0.0000 0.0000 0.0000 0.0000

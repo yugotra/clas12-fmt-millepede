@@ -1,0 +1,15 @@
+#!/bin/bash
+# Launcher: fmt-mille [-c config] [--key=value] [-o prefix] files... | --toy N
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+COATJAVA="${COATJAVA:-${CLAS12DIR:-$HOME/coatjava-14.2.0}}"
+export CLAS12DIR="${CLAS12DIR:-$COATJAVA}"
+JAR=$(ls "$COATJAVA"/lib/clas/coat-libs-*.jar | head -1)
+if [ -z "$JAVA_HOME" ] && [ -x /usr/libexec/java_home ]; then
+  JAVA_HOME=$(/usr/libexec/java_home -v 21 2>/dev/null || true)
+fi
+JAVA="${JAVA_HOME:+$JAVA_HOME/bin/}java"
+# CCDB: default to the local sqlite snapshot if no connection is configured
+if [ -z "$CCDB_CONNECTION" ] && [ -n "$FMT_CCDB_SQLITE" ]; then
+  export CCDB_CONNECTION="sqlite:///$FMT_CCDB_SQLITE"
+fi
+exec "$JAVA" -Xmx4g -Djava.awt.headless=true -cp "$HERE/target/fmt-mille.jar:$JAR" org.clas.fmt.mille.Main "$@"

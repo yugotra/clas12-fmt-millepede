@@ -1,0 +1,10 @@
+# RG-D field-on 10 mm start with the plain disk-1 frame, for frame checks only.
+# Use the flipped variant for the examined 2026 RG-D reconstruction if its
+# matched-cluster purity wins the frame check.
+# sector layer component deltaX[mm] deltaY[mm] deltaZ[mm] rotX[deg] rotY[deg] rotZ[deg]
+0 1 0 0.0084 -3.0022 27.0646 0.0000 0.0000 -1.0000
+0 2 0 0.0084 -3.0022 25.1646 0.0000 0.0000 -0.9924
+0 3 0 -0.6331 -3.2734 23.2646 0.0000 0.0000 -0.9587
+0 4 0 0.0000 0.0000 0.0000 0.0000 0.0000 0.0000
+0 5 0 0.0000 0.0000 0.0000 0.0000 0.0000 0.0000
+0 6 0 0.0000 0.0000 0.0000 0.0000 0.0000 0.0000

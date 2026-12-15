@@ -1,0 +1,12 @@
+# Initial RG-E constants for a fit that includes disk 1: dX, dY, dZ, rotZ from CCDB rge_spring2024
+# (set 2025-07-18), with 180 deg added to the rotZ of disk 1. That 180 is not a misalignment: the
+# Angle of layer 1 in /geometry/fmt/fmt_layer_noshim is -7.5 deg where the data want 172.5, and the
+# alignment table is the only place to put it until the geometry table is corrected.
+# See docs/METHOD.md, "Disk-1 frame".
+# sector layer component deltaX[mm] deltaY[mm] deltaZ[mm] rotX[deg] rotY[deg] rotZ[deg]
+0 1 0 -2.42 -3.70 23.40 0 0 179.550
+0 2 0 -2.42 -3.70 19.30 0 0 -0.855
+0 3 0 -2.42 -3.70 17.15 0 0 -0.320
+0 4 0 0 0 0 0 0 0
+0 5 0 0 0 0 0 0 0
+0 6 0 0 0 0 0 0 0
