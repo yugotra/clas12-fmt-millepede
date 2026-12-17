@@ -30,7 +30,7 @@ public class HipoEventProvider implements EventProvider {
     private int fileIdx = -1;
     private HipoReader reader;
     private Event event = new Event();
-    private Bank bRun, bPart, bRTrack, bRTraj, bTB, bTBTraj, bClu, bFTrk, bCov;
+    private Bank bRun, bPart, bRTrack, bRTraj, bTB, bTBTraj, bClu, bFTrk, bCov, bRCov;
     private final String source;
     private String activeSource;
     private final Swimmer swimmer;
@@ -87,6 +87,7 @@ public class HipoEventProvider implements EventProvider {
         bClu    = bank(sf, "FMT::Clusters");
         bFTrk   = bank(sf, "FMT::Tracks");
         bCov    = bank(sf, "TimeBasedTrkg::TBCovMat");
+        bRCov   = bank(sf, "REC::CovMat");
         if (bClu == null) throw new RuntimeException("FMT::Clusters schema missing in " + files.get(fileIdx));
         String s = source;
         if (s.equals("auto")) s = (bTB != null && bTBTraj != null) ? "tb" : "rec";
@@ -235,6 +236,17 @@ public class HipoEventProvider implements EventProvider {
             t.fmtRefit = refit.contains(t.index);
             byPindex.put(pindex, t);
             tracks.add(t);
+        }
+        if (bRCov != null) {
+            // REC::CovMat: upper triangle of the same lab-frame vertex covariance as TBCovMat, keyed by pindex
+            event.read(bRCov);
+            for (int i = 0; i < bRCov.getRows(); i++) {
+                Track t = byPindex.get((int) bRCov.getShort("pindex", i));
+                if (t == null) continue;
+                double[][] c = new double[6][6];
+                for (int r = 0; r < 6; r++) for (int k = r; k < 6; k++) c[r][k] = c[k][r] = bRCov.getFloat("C" + (r + 1) + (k + 1), i);
+                t.cov6 = c;
+            }
         }
         if (swim) {
             if (swimmer.isReady()) for (Track t : tracks) swimmer.fillStates(t);

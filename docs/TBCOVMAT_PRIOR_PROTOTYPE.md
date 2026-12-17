@@ -9,15 +9,21 @@ The default prior on the four local line parameters (x0, y0 [mm], tx, ty [mrad] 
 instead the covariance the DC Kalman fit reports for the track:
 
 1. `TimeBasedTrkg::TBCovMat` holds the covariance of (x, y, z, theta, phi, p) at the vertex, lab frame, in cm,
-   rad and GeV (the z row is zero). It is matched to the track by `id` and needs `track.source = tb`.
-2. `Swimmer.lineCovariance` swims the vertex state, perturbed in its five free parameters, to the plane
-   `z = zRef` with the coatjava swimmer and takes central differences. This gives the 4x5 Jacobian to
-   (x0, y0, tx, ty); the prior covariance is `J C J^T`.
+   rad and GeV. The z row is not zero: coatjava builds the covariance in the 25 degree tilted sector frame, where
+   the vertex lies in the plane z_t = 0, and rotates it, so var(z) = tan^2(25) var(x) in sector 1 (measured:
+   0.21744 = tan^2(25), 7,113 of 7,113 tracks have C33 != 0) and the matrix has rank five. The bank is matched to
+   the track by `id` (source `tb`); `REC::CovMat` (upper triangle, matched by `pindex`) is read for source `rec`
+   and gives identical results on the two control files.
+2. `Swimmer.lineCovariance` swims the vertex state, perturbed in all six parameters (x, y, z, theta, phi, p), to
+   the plane `z = zRef` with the coatjava swimmer and takes central differences. This gives the 4x6 Jacobian to
+   (x0, y0, tx, ty); the prior covariance is `J C J^T` with the full 6x6 matrix.
 3. `LocalFit` uses the inverse covariance for ranking cluster combinations. The Millepede prior is written as
    four whitened unit-sigma zero measurements, the rows of `L^-1` with `C = L L^T`. A track whose covariance is
    missing or not positive definite falls back to the diagonal prior (the summary counts them).
 
-Other keys: `track.cov.scale` (multiplies C), `track.cov.floorXY_mm` and `track.cov.floorSlope_mrad` (added in
+Other keys: `track.cov.matchPrior` (`diag` by default: the cluster-combination search, the ambiguity cut and the chi2
+cut use the diagonal prior, so the hit sample is the same as without the covariance prior; `cov` uses the covariance
+there too), `track.cov.scale` (multiplies C), `track.cov.floorXY_mm` and `track.cov.floorSlope_mrad` (added in
 quadrature for systematics the Kalman fit does not know). The summary prints the median prior widths, the
 x0-tx correlation, and an estimate of the scale the data support: the factor on the covariance for which the
 median of r^2 / (sigma_meas^2 + d C d^T) over matched hits is 0.455, the median of chi2 with one degree of freedom.
@@ -25,7 +31,43 @@ median of r^2 / (sigma_meas^2 + d C d^T) over matched hits is 0.455, the median 
 Checks: the whitened records reproduce `a^T C^-1 a` to 1e-10; `LocalFit` with a correlated prior reproduces the
 closed-form one-measurement chi2 to 8 digits.
 
-## What it shows (RG-D, `ctrl_18329-10-14.hipo` torus -, `ctrl_18528-10-14.hipo` torus +)
+## Update after review (six-parameter Jacobian, selection, REC::CovMat)
+
+The numbers in "What it shows" below were taken with the first version, which dropped the vertex z row and
+matched hits with the covariance prior. Re-run (same files, config, windows; 8 iterations), disk-1 constants and
+matched hits in layers 1, 2, 3:
+
+| torus | prior | matching | dZ1 [mm] | dY1 [mm] | rotZ1 [deg] | matched L1/L2/L3 |
+|---|---|---|---|---|---|---|
+| - | diag | diag | 25.629 +- 0.214 | -4.014 | 178.880 | 367 / 2497 / 2510 |
+| - | cov x1 | cov | 26.132 +- 0.172 | -4.304 | 179.275 | 369 / 2501 / 2515 |
+| - | cov x1 | diag | 26.162 +- 0.172 | -4.297 | 179.282 | 366 / 2485 / 2498 |
+| - | cov x0.19 | cov | 26.202 +- 0.082 | -4.315 | 179.209 | 371 / 2635 / 2646 |
+| - | cov x0.19 | diag | 26.220 +- 0.083 | -4.311 | 179.244 | 367 / 2487 / 2499 |
+| + | diag | diag | 19.005 +- 0.207 | -3.783 | 178.162 | 461 / 3384 / 3403 |
+| + | cov x1 | cov | 19.689 +- 0.168 | -4.141 | 178.764 | 452 / 3397 / 3419 |
+| + | cov x1 | diag | 19.718 +- 0.168 | -4.141 | 178.763 | 449 / 3393 / 3411 |
+| + | cov x0.19 | cov | 19.620 +- 0.079 | -4.132 | 178.673 | 461 / 3602 / 3625 |
+| + | cov x0.19 | diag | 19.565 +- 0.081 | -4.137 | 178.673 | 453 / 3404 / 3425 |
+
+* **The z row.** Including it changes the per-track prior by little: sigma(x0) by +0.3 % at the median, +8.7 % at the
+  84th and +13 % at the 95th percentile (sigma(y0) and the slopes by under 2 %; 1,062 tracks above 3 GeV, torus -).
+  The review estimated 15 to 40 % of the radial variance; that is not what the bank gives. The medians of the
+  summary did not move (4.75 mm and 1.31 mrad, correlation -0.95).
+* **Selection.** The prior changes which hits are matched only slightly when the combination search uses the
+  covariance (+6 % matched hits in layers 2 and 3 at scale 0.19, +0.1 to 0.6 % at scale 1, against matching with
+  the diagonal prior). Matching with the diagonal prior and fitting with the covariance changes dZ1 by at most
+  0.06 mm, dY1 by 0.01 mm and rotZ1 by 0.04 deg against matching with the covariance. The shifts against the diagonal prior survive with the hit sample
+  held fixed: dZ1 +0.53 / +0.71 mm, dY1 -0.28 / -0.36 mm, rotZ1 +0.40 / +0.60 deg (torus - / +). So the shifts are
+  not a selection effect.
+* **Polarity gap** (torus - minus torus +, dZ1): diagonal 6.62 mm; covariance 6.44 (x1) and 6.58 to 6.66 (x0.19)
+  mm. The first version gave 6.28 and 6.46. The covariance prior still does not close the gap.
+* **Scale suggestion.** The calibration multiplies the covariance as used, floors included; the summary now prints
+  the scale and, if floors are set, the floors, so that the suggested keys reproduce the calibrated prior.
+* **REC::CovMat.** On both control files `track.source = rec` with `track.prior = cov` gives the same prior
+  statistics and matched counts as `tb` (3,317 tracks, 7,205 hits, median sigma(x0) 4.77 mm).
+
+## What it shows (RG-D, `ctrl_18329-10-14.hipo` torus -, `ctrl_18528-10-14.hipo` torus +; first version, see the update above)
 
 Config `rgd_fall2023_rigid10mm`, start `rgd_rigid10mm_flipped.txt`, 8 iterations (windows 12,10,8,6,5,4,4,4 mm),
 sector nuisance off. The files are small: 20k events, 5.4k (torus -) and 7.2k (torus +) matched hits.
@@ -122,8 +164,8 @@ same correlation for every track, and a bias that is the same for every track. I
 * The covariance is the DC Kalman covariance transported to the vertex. It does not contain DC alignment, field-map or
   calibration systematics, which are probably what dominate the 1.8 mm residual core. The calibrated scale absorbs
   their size but not their correlation structure.
-* The `rec` track source has no covariance bank, so this works only with `track.source = tb` (or `auto` on files that
-  carry `TBTracks`).
+* The covariance banks exist only in files from a coatjava that writes them: `TBCovMat` (source `tb`) or
+  `REC::CovMat` (source `rec`). The 20506 and 18329 skims and the 20173 file have neither.
 
 ## What would settle it
 

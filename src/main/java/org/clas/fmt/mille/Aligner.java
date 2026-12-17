@@ -67,6 +67,8 @@ public class Aligner {
     // ---- optional covariance prior from TimeBasedTrkg::TBCovMat (track.prior = cov) ----
     private final boolean priorCov;
     private final double covScale, covFloorXY, covFloorSlope;
+    /** true: the combination search, ambiguity cut and chi2 cut use the covariance prior; false (default): the diagonal prior */
+    private final boolean matchWithCov;
     private Swimmer swimmer;
     private long nCovUsed = 0, nCovMissing = 0, nCovBad = 0;
     private final List<float[]> covStats = new ArrayList<>();   // sigma x0, sigma tx, corr, diag sigma x0, diag sigma tx (capped)
@@ -136,6 +138,7 @@ public class Aligner {
         this.covScale = cfg.getD("track.cov.scale", 1.0);
         this.covFloorXY = cfg.getD("track.cov.floorXY_mm", 0.0);
         this.covFloorSlope = cfg.getD("track.cov.floorSlope_mrad", 0.0);
+        this.matchWithCov = cfg.get("track.cov.matchPrior", "diag").equalsIgnoreCase("cov");
         this.pMin = cfg.getD("track.pMin_GeV", 1.0);
         this.pMax = cfg.getD("track.pMax_GeV", 100.0);
         this.chi2ndfMax = cfg.getD("track.chi2ndfMax", 1e9);
@@ -269,7 +272,7 @@ public class Aligner {
 
     private double fitChi2(List<Meas> ms, Track t, double[] pull) {
         double p = t.p;
-        double[][] pc = priorCovOf(t);
+        double[][] pc = matchWithCov ? priorCovOf(t) : null;
         LocalFit f = pc != null ? new LocalFit(nLocal, pc) : new LocalFit(nLocal, priorSigmas(p));
         for (Meas m : ms) f.add(m.resid, m.dl, nLocal == 0 ? Math.hypot(m.sigma, sigmaPos(p)) : m.sigma);
         double chi2 = f.solve();
@@ -481,7 +484,7 @@ public class Aligner {
             sb.append(String.format(Locale.US, "measurements taken with the torus off: %d%n", nByTorus[2]));
         }
         if (priorCov) {
-            sb.append(String.format(Locale.US, "TBCovMat prior: used for %d tracks, no covariance %d, failed or not positive definite %d (scale %.2f, floors %.2f mm %.2f mrad)%n",
+            sb.append(String.format(Locale.US, "DC covariance prior (TBCovMat or REC::CovMat): used for %d tracks, no covariance %d, failed or not positive definite %d (scale %.2f, floors %.2f mm %.2f mrad)%n",
                     nCovUsed, nCovMissing, nCovBad, covScale, covFloorXY, covFloorSlope));
             if (!covStats.isEmpty()) {
                 int n = covStats.size();
@@ -489,9 +492,13 @@ public class Aligner {
                 for (int i = 0; i < n; i++) for (int k = 0; k < 5; k++) col[k][i] = covStats.get(i)[k];
                 for (float[] c : col) java.util.Arrays.sort(c);
                 if (calib.size() > 100) {
+                    double x = calibratedScale(calib, 2);
+                    boolean floors = covFloorXY != 0 || covFloorSlope != 0;
                     sb.append(String.format(Locale.US, "  prior calibration on %d matched hits (median of r^2/variance = 0.455 for a calibrated prior): "
-                            + "multiply the covariance by %.2f (track.cov.scale -> %.3f); the diagonal prior would need a factor %.2f%n",
-                            calib.size(), calibratedScale(calib, 2), covScale * calibratedScale(calib, 2), calibratedScale(calib, 3)));
+                            + "multiply the covariance as used%s by %.2f, i.e. track.cov.scale -> %.3f%s; the diagonal prior would need a factor %.2f%n",
+                            calib.size(), floors ? " (floors included)" : "", x, covScale * x,
+                            floors ? String.format(Locale.US, ", track.cov.floorXY_mm -> %.3f, track.cov.floorSlope_mrad -> %.3f", covFloorXY * Math.sqrt(x), covFloorSlope * Math.sqrt(x)) : "",
+                            calibratedScale(calib, 3)));
                 }
                 sb.append(String.format(Locale.US, "  median sigma(x0) %.2f mm (diag prior %.2f), sigma(tx) %.2f mrad (diag prior %.2f), corr(x0,tx) %+.2f [16%%,84%%: %+.2f, %+.2f]%n",
                         col[0][n / 2], col[3][n / 2], col[1][n / 2], col[4][n / 2], col[2][n / 2], col[2][(int) (0.16 * n)], col[2][(int) (0.84 * n)]));
