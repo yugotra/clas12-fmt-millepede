@@ -135,8 +135,18 @@ What it shows:
    (+0.040 / +0.031 mm without it), the noise clusters (+0.052 / +0.037), or the 95 % efficiency (+0.036 / +0.032), and
    it persists with all three removed (+0.032 / +0.032 mm, +-0.013 / +-0.009 on the mean). It is not unconverged
    iterations either: the result is identical after 2, 4, 8 and 12 iterations. It stays at 2 to 5 % of the injected
-   shift, 15 times smaller than the 0.5 to 0.7 mm shifts between the priors on data. Still untested: zero true dX, dY and
-   rotZ (a rotation-z coupling in the weak mode), the matching window, and a sample of millions of events.
+   shift, 15 times smaller than the 0.5 to 0.7 mm shifts between the priors on data.
+
+   Follow-up scan (20 seeds each, exact claim, diag x1 / cov x1, `--truth`): with every true offset zero the bias is
+   +0.035 / +0.029 mm; a second set of 40 independent seeds (`--seed0 21`) gives +0.043 +-0.006 / +0.041 +-0.006 mm
+   (about 7 sigma), so it is real and it is the same for both priors. It does not depend on the injected dZ between -1.5
+   and +1.5 mm (+0.037 / +0.030 / +0.041 diag at -1.5 / 0 / +1.5; +0.032 / +0.022 / +0.032 cov), is unchanged when dX,
+   dY and rotZ are also zero (+0.043 / +0.040 with only dZ = 1.5), and is larger at dZ = +3 mm (+0.065 / +0.058, about two
+   sigma above the flat level; a derivative error below 1 % is not excluded). A bias with nothing injected points to a
+   mismatch between the way the toy makes hits and the way the fit models them (the toy truth is built with the fit's
+   geometry classes), not to the prior, and the prior comparison is unaffected because both priors share it. The cause is
+   not found. The five scan configurations share seeds 1 to 20, so they are not independent of each other. In rigid-stack
+   mode the three dZ are one parameter, so there is no separate L1 bias.
 2. **The covariance prior has a smaller scatter** (0.038 to 0.047 mm against 0.044 to 0.068 mm for the diagonal prior)
    and its scatter does not depend on its scale for scale >= 0.19. That reproduces the qualitative behaviour on data
    (z insensitive to prior size under the covariance prior).

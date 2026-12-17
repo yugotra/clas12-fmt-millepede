@@ -20,7 +20,6 @@ TRUE = {  # injected truth: one rigid stack (equal dZ), as in the field-on three
 BASE = [
     '--toy.corr.enable=true', '--toy.corr.sigmaX_mm=2.1', '--toy.corr.sigmaSlope_mrad=0.57',
     '--toy.corr.rho=-0.95', '--toy.corr.spread=0.3',
-    '--toy.true.L1=0.8,-0.5,1.5,0,0,0.3', '--toy.true.L2=0.8,-0.5,1.5,0,0,-0.4', '--toy.true.L3=0.8,-0.5,1.5,0,0,0.15',
     '--nuisance.sector=false', '--nuisance.sectorScale=false', '--nuisance.sectorRot=false', '--nuisance.sectorQP=false',
     '--pede.rigidZ=true',
 ]
@@ -34,6 +33,13 @@ SCENARIOS = {
     'tails':      ['--toy.corr.claimInflation=2.3', '--toy.corr.tailFrac=0.1', '--toy.corr.tailScale=3'],
     'tails+0.5':  ['--toy.corr.claimInflation=2.3', '--toy.corr.tailFrac=0.1', '--toy.corr.tailScale=3', '--toy.bias.radial_mm=0.5'],
 }
+
+
+def truth_opts(tr):
+    """toy.true.L1..L3 options for the injected truth tr = (dX, dY, dZ, rotZ1, rotZ2, rotZ3), one rigid stack"""
+    return ['--toy.true.L%d=%g,%g,%g,0,0,%g' % (i + 1, tr[0], tr[1], tr[2], tr[3 + i]) for i in range(3)]
+
+
 PRIORS = {}
 for k in (0.5, 1, 2, 4):
     PRIORS['diag x%g' % k] = ['--track.sigmaXY_mm=%g' % (1.0 * k), '--track.sigmaXY_msGeV_mm=%g' % (2.0 * k),
@@ -65,10 +71,10 @@ def parse_run(work, niter):
 
 
 def one(args):
-    root, scen, prior, seed, nev, niter, extra = args
+    root, scen, prior, seed, nev, niter, extra, tr = args
     work = os.path.join(root, '%s__%s__s%d' % (scen.replace(' ', '_'), prior.replace(' ', '_'), seed))
     cmd = [os.path.join(HERE, 'run_alignment.sh'), '-c', os.path.join(REPO, 'config/toy.properties'), '-w', work, '-n', str(niter)]
-    for o in BASE + SCENARIOS[scen] + PRIORS[prior] + extra + ['--toy.seed=%d' % seed]:
+    for o in BASE + truth_opts(tr) + SCENARIOS[scen] + PRIORS[prior] + extra + ['--toy.seed=%d' % seed]:
         cmd += ['-x', o]
     cmd.append('toy:%d' % nev)
     if not os.path.exists(os.path.join(work, 'it%d_align_out.txt' % niter)):
@@ -85,12 +91,16 @@ def main():
     ap.add_argument('--scenarios', default='exact,wide,wide+0.5,wide-0.5'); ap.add_argument('--out', default=None)
     ap.add_argument('--priors', default=None, help='comma-separated subset of the prior labels, e.g. "diag x1,cov x1"')
     ap.add_argument('--extra', default='', help='extra fmt-mille options appended to every run, comma-separated, e.g. --toy.noiseClusters=0,--toy.quantizeStrips=false')
+    ap.add_argument('--truth', default='0.8,-0.5,1.5,0.3,-0.4,0.15', help='injected dX,dY,dZ,rotZ1,rotZ2,rotZ3 [mm, mm, mm, deg]; the stack is rigid (equal dX, dY, dZ)')
+    ap.add_argument('--seed0', type=int, default=1, help='first toy seed; seeds are seed0 .. seed0+s-1')
     a = ap.parse_args()
+    tr = tuple(float(x) for x in a.truth.split(','))
+    assert len(tr) == 6, '--truth needs six numbers'
     os.makedirs(a.w, exist_ok=True)
     scens = a.scenarios.split(',')
     extra = [x for x in a.extra.split(',') if x]
     priors = [x for x in a.priors.split(',')] if a.priors else list(PRIORS)
-    jobs = [(a.w, sc, pr, sd, a.e, a.n, extra) for sc in scens for pr in priors for sd in range(1, a.s + 1)]
+    jobs = [(a.w, sc, pr, sd, a.e, a.n, extra, tr) for sc in scens for pr in priors for sd in range(a.seed0, a.seed0 + a.s)]
     res = {}
     with cf.ThreadPoolExecutor(a.j) as ex:
         for scen, prior, seed, r, err in ex.map(one, jobs):
@@ -98,9 +108,9 @@ def main():
                 print('FAILED', scen, prior, seed, err, file=sys.stderr); continue
             res.setdefault(scen, {}).setdefault(prior, []).append(r)
     if a.out: json.dump(res, open(a.out, 'w'), indent=1)
-    cols = [('dZ', 1.5), ('dX', 0.8), ('dY', -0.5), ('rotZ1', 0.3)]
+    cols = [('dZ', tr[2]), ('dX', tr[0]), ('dY', tr[1]), ('rotZ1', tr[3])]
     for scen in scens:
-        print('\n== scenario %s (%d seeds x %d events) ==' % (scen, a.s, a.e))
+        print('\n== scenario %s (%d seeds x %d events), truth %s ==' % (scen, a.s, a.e, a.truth))
         print('%-10s %s' % ('prior', '  '.join('%-27s' % ('%s bias+-sd [pede err]' % c) for c, _ in cols)))
         for prior in priors:
             rs = res.get(scen, {}).get(prior, [])
