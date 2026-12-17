@@ -158,63 +158,80 @@ same correlation for every track, and a bias that is the same for every track. I
 
 ## FMT-refit vertex comparison (held-out events)
 
-Tables were fitted on the first 10,000 events of each control file (`-b 10000`, 8 iterations, windows 12,10,8,6,5,4,4,4,
+Tables were fitted on the first 10,000 events of each control file (, 8 iterations, windows 12,10,8,6,5,4,4,4,
 sector nuisance off, matching with the diagonal prior): diag; cov x1; cov x0.19. Every table was then used in
-`fmt_refit_vertex.groovy -skip 10000` (events 10,001 to 20,113, never seen by the fits) with the pinned July-2026
-CCDB, the historical symmetric maps and no field shifts, and compared with `scripts/vertex_paired.py` on the electrons
+ (events 10,001 to 20,113, never seen by the fits) with the pinned July-2026
+CCDB, the historical symmetric maps and no field shifts, and compared with  on the electrons
 (common sample: refit present with |vz_fmt - vz_dc| < 5 cm in the compared sets, not CCDB). Three numbers per table:
 the median of vz_fmt - vz_dc (the offset of the whole distribution; the only one that sees a z shift of the alignment),
 the 68 % half-width of vz_fmt - vz_dc (shift-blind; contains the DC vertex error) and the median FMT-refit chi2 (no
-discrimination: 0.03 to 0.07 for every fitted table). Errors are paired bootstrap spreads of the difference to diag
-(300 resamples). Everything is relative to the DC vertex, whose own bias is part of the offset.
+discrimination: 0.03 to 0.07 for every fitted table). The differences are full-sample values; their errors are paired
+bootstrap spreads (300 resamples). Everything is relative to the DC vertex, whose own bias is part of the offset.
 
-Same polarity (1,271 torus - and 3,126 torus + electrons):
+Same polarity (1,271 torus - and 3,126 torus + electrons in the common sample):
 
-| events | table | median dvz [cm] | vs diag | half-width [cm] | vs diag |
+| events | table | median dvz [cm] | vs diag [cm] | half-width [cm] | vs diag [cm] |
 |---|---|---|---|---|---|
-| torus - | CCDB (1,205) | -0.964 | -0.833 +- 0.034 | 0.972 | +0.432 +- 0.028 |
-| torus - | starting table | -0.087 | +0.046 +- 0.017 | 0.659 | +0.122 +- 0.017 |
-| torus - | diag | -0.137 | | 0.533 | |
-| torus - | cov x1 | -0.107 | +0.027 +- 0.009 | 0.513 | -0.017 +- 0.011 |
-| torus - | cov x0.19 | -0.119 | +0.019 +- 0.011 | 0.521 | -0.014 +- 0.010 |
-| torus + | CCDB (2,919) | -0.163 | -0.317 +- 0.025 | 1.201 | +0.290 +- 0.022 |
-| torus + | starting table | +0.758 | +0.609 +- 0.011 | 0.969 | +0.053 +- 0.013 |
-| torus + | diag | +0.152 | | 0.910 | |
-| torus + | cov x1 | +0.176 | +0.025 +- 0.009 | 0.907 | -0.004 +- 0.009 |
-| torus + | cov x0.19 | +0.177 | +0.029 +- 0.009 | 0.904 | -0.008 +- 0.011 |
+| torus - | CCDB (1,205) | -0.964 | -0.8272 +- 0.0343 | 0.972 | +0.4396 +- 0.0282 |
+| torus - | starting table | -0.087 | +0.0496 +- 0.0173 | 0.659 | +0.1264 +- 0.0168 |
+| torus - | diag | -0.137 |  | 0.533 |  |
+| torus - | cov x1 | -0.107 | +0.0297 +- 0.0089 | 0.513 | -0.0194 +- 0.0110 |
+| torus - | cov x0.19 | -0.118 | +0.0183 +- 0.0106 | 0.521 | -0.0118 +- 0.0101 |
+| torus + | CCDB (2,919) | -0.163 | -0.3150 +- 0.0250 | 1.201 | +0.2905 +- 0.0224 |
+| torus + | starting table | +0.758 | +0.6065 +- 0.0110 | 0.969 | +0.0584 +- 0.0132 |
+| torus + | diag | +0.152 |  | 0.910 |  |
+| torus + | cov x1 | +0.175 | +0.0240 +- 0.0090 | 0.907 | -0.0035 +- 0.0085 |
+| torus + | cov x0.19 | +0.177 | +0.0257 +- 0.0088 | 0.904 | -0.0068 +- 0.0110 |
 
-Transfer (tables trained on one polarity, applied to the other; 3,113 and 1,258 electrons; reference = diag trained on the
-other polarity):
+Transfer (tables trained on one polarity, applied to the other; 3,113 torus + and 1,258 torus - electrons; reference = diag
+trained on the other polarity):
 
-| events | table | median dvz [cm] | vs ref | half-width [cm] | vs ref |
+| events | table | median dvz [cm] | vs ref [cm] | half-width [cm] | vs ref [cm] |
 |---|---|---|---|---|---|
-| torus + | diag trained - | +0.724 | | 0.948 | |
-| torus + | cov x1 trained - | +0.753 | +0.026 +- 0.009 | 0.943 | -0.002 +- 0.009 |
-| torus + | cov x0.19 trained - | +0.748 | +0.021 +- 0.009 | 0.953 | +0.001 +- 0.010 |
-| torus + | diag trained + (same polarity) | +0.150 | -0.578 +- 0.013 | 0.903 | -0.043 +- 0.012 |
-| torus - | diag trained + | -0.732 | | 0.615 | |
-| torus - | cov x1 trained + | -0.700 | +0.033 +- 0.010 | 0.579 | -0.030 +- 0.012 |
-| torus - | cov x0.19 trained + | -0.701 | +0.031 +- 0.010 | 0.578 | -0.032 +- 0.012 |
-| torus - | diag trained - (same polarity) | -0.135 | +0.600 +- 0.013 | 0.528 | -0.083 +- 0.015 |
+| torus + | diag trained - | +0.724 |  | 0.948 |  |
+| torus + | cov x1 trained - | +0.753 | +0.0289 +- 0.0090 | 0.943 | -0.0055 +- 0.0088 |
+| torus + | cov x0.19 trained - | +0.748 | +0.0235 +- 0.0094 | 0.953 | +0.0044 +- 0.0096 |
+| torus + | starting table | +0.757 | +0.0327 +- 0.0143 | 0.957 | +0.0084 +- 0.0154 |
+| torus + | diag trained + (same polarity) | +0.150 | -0.5741 +- 0.0134 | 0.903 | -0.0448 +- 0.0115 |
+| torus - | diag trained + | -0.732 |  | 0.615 |  |
+| torus - | cov x1 trained + | -0.700 | +0.0324 +- 0.0102 | 0.579 | -0.0352 +- 0.0119 |
+| torus - | cov x0.19 trained + | -0.701 | +0.0314 +- 0.0098 | 0.578 | -0.0370 +- 0.0118 |
+| torus - | starting table | -0.084 | +0.6481 +- 0.0152 | 0.647 | +0.0327 +- 0.0156 |
+| torus - | diag trained - (same polarity) | -0.135 | +0.5971 +- 0.0130 | 0.528 | -0.0871 +- 0.0146 |
+
+Swapping only dZ (cov dZ into the diag table, "dZ only"; diag dZ into the cov table, "non-z only"), refitted on the same
+held-out events, shift of the median vz_fmt - vz_dc relative to the diag table [mm]:
+
+| events | cov table | dZ cov - diag [mm] | dZ only [mm] | ratio | non-z only [mm] | full cov table [mm] |
+|---|---|---|---|---|---|---|
+| torus - | cov x1 | +0.560 | +0.473 +- 0.043 | 0.84 | -0.275 +- 0.094 | +0.273 +- 0.094 |
+| torus - | cov x0.19 | +0.602 | +0.496 +- 0.046 | 0.82 | -0.346 +- 0.104 | +0.175 +- 0.105 |
+| torus + | cov x1 | +0.610 | +0.556 +- 0.038 | 0.91 | -0.302 +- 0.089 | +0.236 +- 0.082 |
+| torus + | cov x0.19 | +0.348 | +0.335 +- 0.020 | 0.96 | -0.024 +- 0.088 | +0.300 +- 0.089 |
 
 What it shows:
 
-1. **The priors differ by a polarity-even shift of the FMT vertex of +0.02 to +0.033 cm (0.2 to 0.3 mm).** The covariance
-   tables move the median vz_fmt - vz_dc up in all eight comparisons, by 1.7 to 3.3 sigma each, in both polarities and in both
-   transfers. That is the signature of the +0.5 to +0.7 mm dZ shift between the priors (the vertex follows it by about
-   0.4). The first version of this check, which looked only at the width and chi2, could not see it.
-2. **Whether the shift is an improvement cannot be told from the offset.** The offsets relative to DC are of opposite sign in
+1. **The priors differ by a polarity-even shift of the FMT vertex of +0.018 to +0.032 cm (0.2 to 0.3 mm).** The covariance
+   tables move the median vz_fmt - vz_dc up in all eight comparisons, by 1.7 to 3.3 sigma each, in both polarities and in
+   both transfers. The first version of this check, which looked only at the width and chi2, could not see it.
+2. **The vertex follows a dZ change one to one; the shift between the priors is small because the other constants cancel
+   half of it.** A dZ-only swap moves the vertex by 0.82 to 0.96 of the dZ change, the same ratio (about 0.9) as the 6 mm
+   polarity gap gives across polarities (0.57 to 0.60 cm). The cov tables' other constants (dY about -0.3 mm, dX, rotZ
+   +0.4 to 0.6 deg) pull the vertex back by 0.28 to 0.35 mm in three of four cases (about 0 in the fourth), so the net shift
+   is 0.18 to 0.30 mm. The earlier statement that the vertex follows dZ by about 0.4 mixed the two effects and is withdrawn.
+3. **Whether the shift is an improvement cannot be told from the offset.** The offsets relative to DC are of opposite sign in
    the two polarities (-0.137 cm at torus -, +0.152 cm at torus + for diag), so a common upward shift moves one toward zero
    and the other away. Nothing here says that zero is the right answer, since the DC vertex has its own polarity-odd bias.
-3. **The polarity-odd part is untouched.** A table trained on the other polarity moves the offset by 0.57 to 0.60 cm
+4. **The polarity-odd part is untouched.** A table trained on the other polarity moves the offset by 0.57 to 0.60 cm
    (the 6 mm stack-z polarity gap) for diag and for both cov tables alike. The covariance prior does not reduce it.
-4. **The width.** Same-polarity cov tables are 0.004 to 0.017 cm narrower than diag (0.4 to 3 %, within 1.6 sigma); in the
-   transfer from torus - to torus + they are equal to diag, in the reverse transfer 0.03 cm (5 %) narrower (about 2.5
-   sigma). Tables trained on the other polarity gain at most 0.014 cm in width over the starting table on torus + events and 0.03 (diag) to 0.07 (cov) cm on torus - events, against 0.06 to 0.15 cm for same-polarity tables.
-5. **The common sample.** Choosing it without the CCDB table raises the counts from 1,205 to 1,271 (torus -) and from 2,919 to
-   3,126 (torus +); the diag-versus-cov differences changed by less than one bootstrap sigma (width) compared with the
-   first version.
-6. **The target walls cannot answer it.** With the same tables, the paired wall-position difference cov minus diag is
+5. **The width.** Same-polarity cov tables are 0.004 to 0.019 cm narrower than diag (0.7 to 4 %, within 1.8 sigma); in the
+   transfer from torus - to torus + they are equal to diag, in the reverse transfer 0.035 cm (6 %) narrower (about 3
+   sigma). Tables trained on the other polarity gain at most 0.014 cm in width over the starting table on torus + events and
+   0.03 (diag) to 0.07 (cov) cm on torus - events, against 0.06 to 0.15 cm for same-polarity tables.
+6. **The common sample.** Choosing it without the CCDB table raises the counts from 1,205 to 1,271 (torus -) and from 2,919 to
+   3,126 (torus +); the diag-versus-cov differences moved by less than one bootstrap sigma compared with the sample that
+   includes CCDB.
+7. **The target walls cannot answer it.** With the same tables, the paired wall-position difference cov minus diag is
    -0.07 to +0.14 cm with bootstrap errors of 0.06 to 0.26 cm (torus +: +0.12 +- 0.07 and +0.14 +- 0.12 cm; torus -:
    -0.07 +- 0.26 and +0.09 +- 0.16 cm), the same sign as the median shift but 3 to 10 times noisier. The Gaussian
    widths of the wall fits are likewise inside their errors. An absolute answer needs full-statistics files.
