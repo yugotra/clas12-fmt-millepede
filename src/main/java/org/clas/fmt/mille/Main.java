@@ -89,7 +89,7 @@ public class Main {
         // ---- sources ----
         String source = cfg.get("track.source", "auto");
         Swimmer swimmer = null;
-        if (source.equals("swim")) {
+        if (toy < 0 && source.equals("swim")) {   // the toy needs no field maps
             swimmer = new Swimmer(geom, layers,
                     cfg.get("swim.torusMap", "Symm_torus_r2501_phi16_z251_24Apr2018.dat"),
                     cfg.get("swim.solenoidMap", "Symm_solenoid_r601_phi1_z1201_13June2018.dat"),

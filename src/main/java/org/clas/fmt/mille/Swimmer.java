@@ -57,17 +57,16 @@ public class Swimmer {
         } else {
             nFieldChanges++;
         }
-        if (nFieldChanges == 0) {
-            org.jlab.clas.swimtools.Swimmer.setMagneticFieldsScales(sol, tor, solShift);
-        } else {
-            // coatjava's setMagneticFieldsScales does nothing once the fields are loaded (it is a once-per-JVM call),
-            // so later changes go to the field objects directly, as that method does itself
-            MagneticFields mf = MagneticFields.getInstance();
-            if (mf.getTorus() != null) mf.getTorus().setScaleFactor(tor == 0 ? 1e-6 : tor);
-            if (mf.getSolenoid() != null) mf.getSolenoid().setScaleFactor(sol == 0 ? 1e-6 : sol);
-            org.jlab.clas.swimtools.Swimmer.setSolScale(sol == 0 ? 1e-6 : sol);
-            org.jlab.clas.swimtools.Swimmer.setTorScale(tor == 0 ? 1e-6 : tor);
-        }
+        // coatjava's setter marks the fields as loaded for code that checks that, but it is a once-per-JVM call: it
+        // returns at once if anything has called it before. The scales are therefore always set on the field objects
+        // below, which does not depend on it.
+        org.jlab.clas.swimtools.Swimmer.setMagneticFieldsScales(sol, tor, solShift);
+        MagneticFields mf = MagneticFields.getInstance();
+        double torEff = tor == 0 ? 1e-6 : tor, solEff = sol == 0 ? 1e-6 : sol;   // coatjava's convention for a zero scale
+        if (mf.getTorus() != null) mf.getTorus().setScaleFactor(torEff);
+        if (mf.getSolenoid() != null) { mf.getSolenoid().setScaleFactor(solEff); mf.setSolenoidShift(solShift); }
+        org.jlab.clas.swimtools.Swimmer.setSolScale(solEff);
+        org.jlab.clas.swimtools.Swimmer.setTorScale(torEff);
         swim = new Swim();
         ready = true;
         curSol = sol; curTor = tor;
@@ -79,6 +78,15 @@ public class Swimmer {
     public synchronized void init(double solenoidScale, double torusScale) { ensureField(solenoidScale, torusScale); }
 
     public boolean isReady() { return ready; }
+
+    /** Swim from (x, y, z) [cm] with angles [rad] and momentum [GeV] to the plane z = zPlane; returns x, y [mm], tx, ty [mrad], or null. */
+    public double[] swimToZ(double x, double y, double z, double th, double ph, double p, int q, double zPlane) {
+        double st = Math.sin(th);
+        swim.SetSwimParameters(x, y, z, p * st * Math.cos(ph), p * st * Math.sin(ph), p * Math.cos(th), q);
+        double[] r = swim.SwimToPlaneBoundary(zPlane, new Vector3D(0, 0, 1), 1);
+        if (r == null || r[5] == 0) return null;
+        return new double[]{r[0] * 10., r[1] * 10., r[3] / r[5] * 1000., r[4] / r[5] * 1000.};
+    }
 
     /** Swim from the track vertex to every active layer plane and store the states. */
     public void fillStates(Track t) {
