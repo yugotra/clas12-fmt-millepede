@@ -112,15 +112,16 @@ public class Main {
         cfg.dumpUsed(System.out);
 
         long report = cfg.getI("events.report", 50000);
-        boolean swimInit = false;
+        if (swimmer != null) {
+            // fixed field scales only if configured; otherwise the provider applies each event's RUN::config scales
+            swimmer.setOverrides(cfg.has("swim.solenoidScale") ? cfg.getD("swim.solenoidScale", 0) : null,
+                                 cfg.has("swim.torusScale") ? cfg.getD("swim.torusScale", 0) : null);
+        }
         while (ev.next()) {
-            if (swimmer != null && !swimInit) {
-                double sol = cfg.getD("swim.solenoidScale", ev.solenoid());
-                double tor = cfg.getD("swim.torusScale", ev.torus());
-                swimmer.init(sol, tor);
-                swimInit = true;
-                // states of this first event were not filled: fill them now
-                for (Track t : ev.tracks()) swimmer.fillStates(t);
+            if (swimmer != null && !swimmer.isReady()) {
+                // no RUN::config in this event, so the provider could not set the field: use the provider's values
+                swimmer.ensureField(ev.solenoid(), ev.torus());
+                if (source.equals("swim")) for (Track t : ev.tracks()) swimmer.fillStates(t);
             }
             aligner.processEvent(ev);
             if (report > 0 && ev.eventsRead() % report == 0) {
