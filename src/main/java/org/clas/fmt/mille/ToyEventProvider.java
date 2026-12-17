@@ -35,6 +35,7 @@ public class ToyEventProvider implements EventProvider {
     private final boolean vcovOn;
     private final Swimmer swimmer;
     private final double vSigXt, vSigYt, vSigTh, vSigPh, vSigP, vTrueScale, torusScale, solenoidScale;
+    private final String derivLine;
     private long n = 0;
     private double vcovChi2Sum = 0; private long vcovChi2N = 0; private final double[] vcovErrSum2 = new double[4];
     private List<Track> tracks;
@@ -95,6 +96,7 @@ public class ToyEventProvider implements EventProvider {
         this.tailFrac  = cfg.getD("toy.corr.tailFrac", 0.0);
         this.tailScale = cfg.getD("toy.corr.tailScale", 3.0);
         this.biasR   = cfg.getD("toy.bias.radial_mm", 0.0);
+        this.derivLine = cfg.get("toy.derivLine", "ref");   // ref | true | mid: line at which the derivatives are evaluated (experiment)
         this.biasS   = cfg.getD("toy.bias.radialSlope_mrad", 0.0);
         // truth = nominal geometry (zero constants) + true offsets, independent of the constants the
         // aligner currently uses (so that iterations converge to a fixed target); toy.relative=true adds
@@ -185,6 +187,17 @@ public class ToyEventProvider implements EventProvider {
             for (int L : layers) {
                 Point3D g = nominal.frame(L).global(ref);
                 t.states.put(L, new Track.State(g.x(), g.y(), g.z(), ref.sx * dz, ref.sy * dz, dz));
+            }
+            if (!derivLine.equals("ref")) {
+                TrackLine d = trueLine.copy();
+                if (derivLine.equals("mid")) { d.xr = 0.5 * (trueLine.xr + ref.xr); d.yr = 0.5 * (trueLine.yr + ref.yr); d.sx = 0.5 * (trueLine.sx + ref.sx); d.sy = 0.5 * (trueLine.sy + ref.sy); }
+                else if (!derivLine.equals("true")) throw new IllegalArgumentException("toy.derivLine must be ref, true or mid");
+                double dzd = 1 / Math.sqrt(1 + d.sx * d.sx + d.sy * d.sy);
+                t.derivStates = new java.util.HashMap<>();
+                for (int L : layers) {
+                    Point3D g = nominal.frame(L).global(d);
+                    t.derivStates.put(L, new Track.State(g.x(), g.y(), g.z(), d.sx * dzd, d.sy * dzd, dzd));
+                }
             }
             tracks.add(t);
         }

@@ -91,6 +91,16 @@ public class Aligner {
         return Math.sqrt(lo * hi);
     }
 
+    /** The line at which derivatives are evaluated: the reference line, or (toy experiments) the track's derivStates. */
+    private TrackLine derivLine(Track t, int L, TrackLine ref, int sec, double qp) {
+        if (t.derivStates == null) return ref;
+        Track.State s = t.derivStates.get(L);
+        if (s == null) return ref;
+        TrackLine d = TrackLine.fromPointDir(zRef, s.x, s.y, s.z, s.cx, s.cy, s.cz);
+        applySectorCorrection(d, sec, qp);
+        return d;
+    }
+
     /** Prior covariance of (x0, y0, tx, ty) [mm, mrad] for this track, or null to use the diagonal prior. */
     private double[][] priorCovOf(Track t) {
         if (!priorCov || nLocal != 4) return null;
@@ -344,7 +354,7 @@ public class Aligner {
                     m.resid = (c.centroid - ly) * 10.;
                     double sig = useBankError && c.centroidError > 0 ? c.centroidError * 10. : sigmaMeasMm;
                     m.sigma = sig * (1 + sigmaSizeScale * (c.size - 1));
-                    m.dl = geom.localDerivatives(L, line);
+                    m.dl = geom.localDerivatives(L, derivLine(t, L, line, sec, qp));
                     m.dg = null; m.g = null;
                     cl.add(m);
                 }
@@ -396,7 +406,7 @@ public class Aligner {
                 Track.State s = t.states.get(m.layer);
                 TrackLine line = TrackLine.fromPointDir(zRef, s.x, s.y, s.z, s.cx, s.cy, s.cz);
                 applySectorCorrection(line, sec, qp);
-                m.dg = geom.globalDerivatives(m.layer, line);
+                m.dg = geom.globalDerivatives(m.layer, derivLine(t, m.layer, line, sec, qp));
                 m.g = geom.frame(m.layer).global(line);
                 float[] dl = new float[nLocal];
                 for (int i = 0; i < nLocal; i++) dl[i] = (float) m.dl[i];

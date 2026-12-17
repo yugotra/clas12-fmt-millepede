@@ -165,10 +165,25 @@ What it shows:
    nothing injected, same widths, 30 seeds (diag / cov): rho = -0.95 gives +0.044 +-0.010 / +0.034 +-0.007 mm, rho = -0.5
    gives +0.036 +-0.010 / +0.028 +-0.007, and rho = 0 gives +0.027 +-0.009 / +0.021 +-0.007. The bias falls with |rho|
    in the predicted direction but is still about 60 % of its size at rho = 0 (3 sigma from zero), so a correlation term
-   is at most part of it. What is left is a second-order effect that needs no correlation (for example a term in the
-   squared slope error). The mechanism is not isolated, and the prior comparison is unaffected because both priors share
-   the bias. A test that would separate it: compute the derivatives on the true line in the toy (the residual stays
-   relative to the reference line); a linearisation effect should then vanish.
+   is at most part of it. The mechanism is not isolated, and the prior comparison is unaffected because both priors
+   share the bias.
+
+   **Derivatives on the true line (experiment).** `toy.derivLine=ref|true|mid` makes the toy hand the aligner a second
+   set of states (`Track.derivStates`, toy only) from which the local and global derivatives are taken, while the
+   prediction and the residual still come from the reference line: `true` is the true line and `mid` the average of the
+   two. Same 30 fresh seeds, noise free, nothing injected, rho = -0.95 (diag / cov): `ref` (the normal behaviour,
+   reproduces the numbers above exactly) +0.0435 +-0.0095 / +0.0343 +-0.0076 mm, `mid` +0.0348 / +0.0279, `true` +0.0267
+   +-0.0093 / +0.0214 +-0.0075. Per seed the shift ref - true is +0.0168 +-0.0009 / +0.0129 +-0.0001 mm, and ref - mid is
+   exactly half of it, so the effect of the derivative line is real, linear and sharply measured: it explains about 38 %
+   of the bias, and the part that depends on rho. What is left with true-line derivatives, +0.027 +-0.009 / +0.021
+   +-0.008 mm (about 3 sigma), is the same as the rho = 0 result with reference-line derivatives, does not change
+   between `mid` and `true`, and is the same for both priors. It is therefore not the derivative line, not the
+   correlation and not a hit-model mismatch (noise-free residuals are exactly zero); it may also be partly a
+   fluctuation, since it is only 3 sigma on 30 seeds. Its cause is not found. On data the corresponding effect (the
+   derivatives are taken on the DC reference line) exists whenever the reference errors are large and correlated,
+   as with TBCovMat; the toy size is 0.03 to 0.04 mm in dZ, small against the 0.5 to 0.7 mm differences between
+   priors. The usual remedy, recomputing the global derivatives on the line fitted through the FMT hits before the
+   record is written, is not implemented.
 2. **The covariance prior has a smaller scatter** (0.038 to 0.047 mm against 0.044 to 0.068 mm for the diagonal prior)
    and its scatter does not depend on its scale for scale >= 0.19. That reproduces the qualitative behaviour on data
    (z insensitive to prior size under the covariance prior).

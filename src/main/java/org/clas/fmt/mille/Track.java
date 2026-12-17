@@ -34,6 +34,10 @@ public class Track {
 
     public final Map<Integer, State> states = new HashMap<>();
 
+    /** Toy experiments only: states of the line at which the local and global derivatives are evaluated (null = the
+     *  reference states above). The prediction and the residual always come from the reference states. */
+    public Map<Integer, State> derivStates = null;
+
     public double theta() { return Math.toDegrees(Math.acos(pz / p)); }
     public double phi()   { return Math.toDegrees(Math.atan2(py, px)); }
 }
