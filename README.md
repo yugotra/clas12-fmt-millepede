@@ -34,7 +34,7 @@ scripts/
    ccdb_table_check.groovy   which CCDB tables a run resolves
 config/    run-group configs (RG-A spring 2018, RG-D fall 2023, RG-E spring 2024, zero-field, toy) and starting tables
 patches/   optional coatjava patch (DC v2 tables made optional), with how to apply it
-tests/     unit test of the CCDB converter
+tests/     unit tests of the CCDB converter and the table averaging
 docs/METHOD.md   geometry, Millepede model, gauge choices, matching, validation
 ```
 
@@ -81,7 +81,7 @@ key, `-p` adds pede settings, `-a/-u` start from previous constants/nuisance fil
 run: it refuses to overwrite iteration outputs. The converter checks every floated label before it
 updates the constants.
 
-Run the tests with `python3 -m unittest tests/test_pede_to_ccdb.py`.
+Run the tests with `python3 -m unittest discover -s tests`.
 
 ## Caveats
 

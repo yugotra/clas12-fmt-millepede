@@ -1,5 +1,6 @@
 package org.clas.fmt.mille;
 
+import java.util.Locale;
 import org.jlab.geom.base.ConstantProvider;
 import org.jlab.geom.prim.Point3D;
 import org.jlab.geom.prim.Transformation3D;
@@ -225,11 +226,11 @@ public class FmtGeometry {
 
     public String describe() {
         StringBuilder sb = new StringBuilder();
-        sb.append(String.format("FMT geometry: %d layers, pitch=%.4f cm, hDrift=%.3f cm, Rmin=%.4f cm, Rmax=%.4f cm%n",
+        sb.append(String.format(Locale.US, "FMT geometry: %d layers, pitch=%.4f cm, hDrift=%.3f cm, Rmin=%.4f cm, Rmax=%.4f cm%n",
                 nLayers, pitch, hDrift, beamHole, rMax));
         for (int L = 1; L <= nLayers; L++) {
             Frame f = nominal[L - 1];
-            sb.append(String.format("  L%d nominal z=%.4f cm angle=%.2f deg | plane centre (%.4f,%.4f,%.4f) normal (%.4f,%.4f,%.4f)%n",
+            sb.append(String.format(Locale.US, "  L%d nominal z=%.4f cm angle=%.2f deg | plane centre (%.4f,%.4f,%.4f) normal (%.4f,%.4f,%.4f)%n",
                     L, z0[L - 1], angleDeg[L - 1], f.p.x(), f.p.y(), f.p.z(), f.n.x(), f.n.y(), f.n.z()));
         }
         sb.append("alignment constants used for the predictions:\n").append(align.toString());

@@ -1,5 +1,6 @@
 package org.clas.fmt.mille;
 
+import java.util.Locale;
 import java.io.Closeable;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -74,7 +75,7 @@ public class MilleWriter implements Closeable {
             nRecords++;
             if (text != null && nRecords <= textMax) {
                 text.println("record " + nRecords + " nWords=" + nWords);
-                for (int i = 0; i <= pos; i++) text.printf("  %12.6g %8d%n", bufF[i], bufI[i]);
+                for (int i = 0; i <= pos; i++) text.printf(Locale.US, "  %12.6g %8d%n", bufF[i], bufI[i]);
             }
         }
         pos = -1;

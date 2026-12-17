@@ -4,7 +4,8 @@
 usage: average_align.py -o out.txt [-w 1,1] label1=table1.txt label2=table2.txt [...]
 
 Why this exists: the fitted disk z depends on the torus polarity, so the constants for a run period are
-the average over polarities. Fitting all runs in one pass weights them by their number of measurements,
+the average over polarities. Rotation angles are averaged on the circle (a disk-1 rotZ of 179.55 and
+-180.45 deg is the same value). Fitting all runs in one pass weights them by their number of measurements,
 which leaves a fraction of the polarity bias equal to the imbalance; averaging the separate fits weights
 them equally by construction. The half-spread printed per parameter is a useful systematic estimate: for
 a pair of opposite polarities it is half the polarity swing.
@@ -13,6 +14,15 @@ import argparse, sys
 
 PARAMS = ['deltaX', 'deltaY', 'deltaZ', 'rotX', 'rotY', 'rotZ']
 UNITS  = ['mm', 'mm', 'mm', 'deg', 'deg', 'deg']
+
+def unwrap(v, ref):
+    """v shifted by a multiple of 360 deg to lie within 180 deg of ref."""
+    return v - 360.0 * round((v - ref) / 360.0)
+
+def wrap(v):
+    """v shifted by a multiple of 360 deg into (-180, 180]."""
+    w = v - 360.0 * round(v / 360.0)
+    return 180.0 if w <= -180.0 else w
 
 def read_align(fn):
     out = {}
@@ -51,7 +61,13 @@ def main():
         avg[L] = [0.0] * 6
         for k in range(6):
             vals = [t.get(L, [0.0] * 6)[k] for t in tabs]
+            if k >= 3:
+                # angles are periodic: 179.55 and -180.45 are the same disk-1 frame. Unwrap every value to
+                # within 180 deg of the first table's before averaging, then wrap the mean to (-180, 180].
+                vals = [unwrap(v, vals[0]) for v in vals]
             m = sum(v * wi for v, wi in zip(vals, w)) / wsum
+            if k >= 3:
+                m = wrap(m)
             avg[L][k] = m
             spread = (max(vals) - min(vals)) / 2
             if any(abs(v) > 1e-9 for v in vals) or spread > 0:

@@ -23,9 +23,13 @@ d(localY)/d(dX, dY, dZ, rotX, rotY, rotZ) are computed numerically from the pert
 (mm per mm and mm per degree, CCDB units), with labels `10*layer+k`.
 
 Per-DC-sector nuisance parameters absorb reference-track systematics: transverse offsets (labels
-10s+1001/1002), q/p-proportional offsets (2001/2002), a slope-proportional "z-scale" (3001) and an
-azimuthal rotation (3002), all with sum-over-sectors = 0 gauge constraints. Set
-`nuisance.sector = false` for constants that go to CCDB.
+10s+1001/1002, mm), q/p-proportional offsets (2001/2002, mm GeV; off by default), a slope-proportional
+"z-scale" (3001, mm per unit slope) and an azimuthal rotation (3002). The azimuthal rotation is in units
+of **10 mrad** (0.01 rad per unit), which is what the label table and `*_nuisance.txt` files now state;
+`pede.presigma.secR` is in the same unit. The transverse, z-scale and rotation offsets carry
+sum-over-sectors = 0 gauge constraints. The q/p offsets and the global shear terms are not gauge-fixed,
+so with a single-charge sample they can trade against dX and dY. Set `nuisance.sector = false` for
+constants that go to CCDB (all shipped configs do).
 
 A 1-D strip layer cannot see a shift along its strips. `make_steer.py` adds the constraint
 `dX cos(phi) + dY sin(phi) = 0` per layer (`labels.xyMode=layer`), or `labels.xyMode=common` shares one
@@ -40,9 +44,11 @@ constraint on each gap, needs a reference geometry).
 ## Matching
 
 Candidates within `match.window_mm`. `match.mode=bestfit` picks the cluster combination with the best
-local fit (priors included); `closest` picks per layer. No chi2 cut and no pede outlier rejection are
-applied by default, because both bias the result toward the current geometry. Background is handled by
-iterating with a shrinking window (`-s`).
+local fit (priors included); `closest` picks per layer. No pede chi2 cut and no pede outlier
+downweighting are applied unless the config sets `pede.chisqcut` or `pede.outlierdownweighting`, because
+both bias the result toward the current geometry (the toy config turns them on because it injects random
+background). The Java `match.maxChi2ndf` cut on the local track fit is on by default (15). Background is
+handled by iterating with a shrinking window (`-s`).
 
 `pede_to_ccdb.py` adds the pede corrections to the constants used for the predictions
 (`new = old + delta`), so the same file format is both input and output of an iteration.
@@ -80,3 +86,21 @@ transfer check, not to fit or average constants. An equal-weight average of sepa
 * Independent check: `scripts/fmt_refit_vertex.groovy` and `scripts/vertex_compare.py` compare the
   FMT-refit vertex width between constant sets. This measures consistency with the DC reference, not
   absolute geometry.
+
+## Known limitations
+
+* **Track priors are isotropic and uncorrelated.** The DC reference enters as independent Gaussian priors
+  on the two offsets and two slopes (`track.sigmaXY_mm`, `track.sigmaSlope_mrad`, with 1/p terms). After
+  the roughly 2 m extrapolation from the drift chambers the position and slope errors are strongly
+  correlated. These priors set the weakly determined modes of the fit, in particular the common stack z,
+  which is the mode that depends on polarity. Using the propagated DC covariance (`TBCovMat`) is the
+  natural improvement and has not been done.
+* **A matched hit is always used.** Every disk with a candidate inside the window contributes its best
+  cluster; there is no "no hit" alternative with a chi2 penalty. With the pede outlier options off, a
+  background hit pulls the corrections toward zero. The shrinking window limits this but does not remove it.
+* **Toy closure is not an independent test of conventions.** The toy generates hits with the same
+  geometry code the fit uses, so it checks the bookkeeping, labels, constraints and solver, not the
+  coatjava sign and rotation conventions. Those rest on the `FMTFactory` replica in `FmtGeometry`.
+* **The converter checks labels, not rank.** `pede_to_ccdb.py` refuses a result with missing floated
+  labels, but it does not test that the fit was well conditioned; read the pede log for singular-matrix
+  warnings after changing the gauge options.

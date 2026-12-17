@@ -1,5 +1,6 @@
 package org.clas.fmt.mille;
 
+import java.util.Locale;
 import cnuphys.magfield.MagneticFields;
 import org.jlab.clas.swimtools.Swim;
 import org.jlab.geom.prim.Vector3D;
@@ -39,7 +40,7 @@ public class Swimmer {
         org.jlab.clas.swimtools.Swimmer.setMagneticFieldsScales(solenoidScale, torusScale, solShift);
         swim = new Swim();
         ready = true;
-        System.out.printf("[fmt-mille] swimmer ready: solenoid scale %.3f torus scale %.3f solenoid shift %.2f cm%n",
+        System.out.printf(Locale.US, "[fmt-mille] swimmer ready: solenoid scale %.3f torus scale %.3f solenoid shift %.2f cm%n",
                 solenoidScale, torusScale, solShift);
     }
 

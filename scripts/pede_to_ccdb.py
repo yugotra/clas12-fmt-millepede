@@ -162,7 +162,7 @@ def main():
     if nuis_rows:
         with open(a.out + '_nuisance.txt', 'w') as f:
             f.write('# DC-sector reference-track offsets to apply to the tracks (nuisance parameters), cumulative\n')
-            f.write('# sector ox_mm oy_mm qpx_mmGeV qpy_mmGeV zscale_mm rot_mrad shear1 shear2   (row 0: global shear terms, mm per 10 cm)\n')
+            f.write('# sector ox_mm oy_mm qpx_mmGeV qpy_mmGeV zscale_mm rot_10mrad shear1 shear2   (row 0: global shear terms, mm per 10 cm)\n')
             for s in range(0, 7): f.write('%d %s\n' % (s, ' '.join('%.4f' % v for v in nuis[s])))
         print('DC-sector track offsets (nuisance):')
         for s, p, o, val, err in nuis_rows:

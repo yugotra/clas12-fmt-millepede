@@ -1,5 +1,6 @@
 package org.clas.fmt.mille;
 
+import java.util.Locale;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
@@ -123,7 +124,7 @@ public class Main {
             }
             aligner.processEvent(ev);
             if (report > 0 && ev.eventsRead() % report == 0) {
-                System.out.printf("[fmt-mille] %d events, %d records%n", ev.eventsRead(), aligner.records());
+                System.out.printf(Locale.US, "[fmt-mille] %d events, %d records%n", ev.eventsRead(), aligner.records());
             }
         }
         ev.close();
@@ -138,7 +139,7 @@ public class Main {
             pw.println(summary);
             pw.println("mille binary: " + milleFile + " records=" + mille.records() + " measurements(incl. priors)=" + mille.measurements());
         }
-        System.out.printf("[fmt-mille] wrote %s (%d records) in %.1f s%n", milleFile, mille.records(), (System.currentTimeMillis() - t0) / 1000.);
+        System.out.printf(Locale.US, "[fmt-mille] wrote %s (%d records) in %.1f s%n", milleFile, mille.records(), (System.currentTimeMillis() - t0) / 1000.);
     }
 
     /** Run number from the first RUN::config bank of a file. */

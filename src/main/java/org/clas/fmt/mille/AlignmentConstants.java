@@ -1,5 +1,6 @@
 package org.clas.fmt.mille;
 
+import java.util.Locale;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
@@ -71,7 +72,7 @@ public class AlignmentConstants {
             pw.println("# " + comment);
             pw.println("# sector layer component deltaX[mm] deltaY[mm] deltaZ[mm] rotX[deg] rotY[deg] rotZ[deg]");
             for (int i = 0; i < nLayers; i++) {
-                pw.printf("0 %d 0 %.4f %.4f %.4f %.4f %.4f %.4f%n", i + 1,
+                pw.printf(Locale.US, "0 %d 0 %.4f %.4f %.4f %.4f %.4f %.4f%n", i + 1,
                         v[i][0], v[i][1], v[i][2], v[i][3], v[i][4], v[i][5]);
             }
         }
@@ -80,9 +81,9 @@ public class AlignmentConstants {
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
-        sb.append(String.format("%5s %9s %9s %9s %9s %9s %9s%n", "layer", "dX[mm]", "dY[mm]", "dZ[mm]", "rX[deg]", "rY[deg]", "rZ[deg]"));
+        sb.append(String.format(Locale.US, "%5s %9s %9s %9s %9s %9s %9s%n", "layer", "dX[mm]", "dY[mm]", "dZ[mm]", "rX[deg]", "rY[deg]", "rZ[deg]"));
         for (int i = 0; i < nLayers; i++) {
-            sb.append(String.format("%5d %9.4f %9.4f %9.4f %9.4f %9.4f %9.4f%n", i + 1,
+            sb.append(String.format(Locale.US, "%5d %9.4f %9.4f %9.4f %9.4f %9.4f %9.4f%n", i + 1,
                     v[i][0], v[i][1], v[i][2], v[i][3], v[i][4], v[i][5]));
         }
         return sb.toString();

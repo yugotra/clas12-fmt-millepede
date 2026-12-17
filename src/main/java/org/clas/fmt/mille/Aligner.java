@@ -47,7 +47,7 @@ public class Aligner {
     private final boolean commonXY;
     private final boolean[] writeParam = new boolean[AlignmentConstants.NPAR];
     private final boolean nuisSector, nuisSectorQP, nuisSectorScale, nuisSectorRot, nuisShear;
-    /** known per-sector track corrections applied before matching: ox, oy [mm], qpx, qpy [mm GeV], zs [mm per unit slope], rs [mrad];
+    /** known per-sector track corrections applied before matching: ox, oy [mm], qpx, qpy [mm GeV], zs [mm per unit slope], rs [10 mrad = 0.01 rad per unit];
      *  row 0 columns 6,7 hold the global shear terms s1, s2 [mm per 10 cm] */
     private final double[][] sectorOffset = new double[7][8];
     private final PrintWriter csv; private final long csvMax; private long csvRows = 0;
@@ -405,9 +405,9 @@ public class Aligner {
         }
         String[] cutNames = {"p", "ndf", "chi2", "vz", "theta", "charge", "pid", "sector", "fmtRefit"};
         StringBuilder cuts = new StringBuilder("tracks rejected by cut:");
-        for (int i = 0; i < trackCut.length; i++) if (trackCut[i] > 0) cuts.append(String.format(" %s=%d", cutNames[i], trackCut[i]));
+        for (int i = 0; i < trackCut.length; i++) if (trackCut[i] > 0) cuts.append(String.format(Locale.US, " %s=%d", cutNames[i], trackCut[i]));
         sb.append(cuts).append('\n');
-        sb.append(String.format("%5s %9s %9s %9s %9s %9s %9s | %10s %10s %10s %8s %7s%n",
+        sb.append(String.format(Locale.US, "%5s %9s %9s %9s %9s %9s %9s | %10s %10s %10s %8s %7s%n",
                 "layer", "attempt", "noState", "outAcc", "noCand", "ambig", "match", "median[mm]", "sig68[mm]", "mean5[mm]", "rms5", "purity"));
         StringBuilder warn = new StringBuilder();
         for (int L : layers) {
@@ -465,7 +465,7 @@ public class Aligner {
                         pw.printf(Locale.US, "%d %d secQPY mmGeV %.5f 0%n", sectorQPLabel(s, 1), s, sectorOffset[s][3]);
                     }
                     if (nuisSectorScale) pw.printf(Locale.US, "%d %d secZ mm %.5f 0%n", sectorScaleLabel(s), s, sectorOffset[s][4]);
-                    if (nuisSectorRot)   pw.printf(Locale.US, "%d %d secR mrad %.5f 0%n", sectorRotLabel(s), s, sectorOffset[s][5]);
+                    if (nuisSectorRot)   pw.printf(Locale.US, "%d %d secR 10mrad %.5f 0%n", sectorRotLabel(s), s, sectorOffset[s][5]);
                 }
             }
             if (nuisShear) {
