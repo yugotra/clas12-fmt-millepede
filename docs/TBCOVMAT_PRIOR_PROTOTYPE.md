@@ -200,17 +200,17 @@ other polarity):
 What it shows:
 
 1. **The priors differ by a polarity-even shift of the FMT vertex of +0.02 to +0.033 cm (0.2 to 0.3 mm).** The covariance
-   tables move the median vz_fmt - vz_dc up in all eight comparisons, by 2 to 3.3 sigma each, in both polarities and in both
+   tables move the median vz_fmt - vz_dc up in all eight comparisons, by 1.7 to 3.3 sigma each, in both polarities and in both
    transfers. That is the signature of the +0.5 to +0.7 mm dZ shift between the priors (the vertex follows it by about
    0.4). The first version of this check, which looked only at the width and chi2, could not see it.
 2. **Whether the shift is an improvement cannot be told from the offset.** The offsets relative to DC are of opposite sign in
    the two polarities (-0.137 cm at torus -, +0.152 cm at torus + for diag), so a common upward shift moves one toward zero
    and the other away. Nothing here says that zero is the right answer, since the DC vertex has its own polarity-odd bias.
-3. **The polarity-odd part is untouched.** A table trained on the other polarity moves the offset by 0.58 to 0.63 cm
+3. **The polarity-odd part is untouched.** A table trained on the other polarity moves the offset by 0.57 to 0.60 cm
    (the 6 mm stack-z polarity gap) for diag and for both cov tables alike. The covariance prior does not reduce it.
 4. **The width.** Same-polarity cov tables are 0.004 to 0.017 cm narrower than diag (0.4 to 3 %, within 1.6 sigma); in the
    transfer from torus - to torus + they are equal to diag, in the reverse transfer 0.03 cm (5 %) narrower (about 2.5
-   sigma). No table trained on the other polarity beats the starting table by more than 0.04 cm in width.
+   sigma). Tables trained on the other polarity gain at most 0.014 cm in width over the starting table on torus + events and 0.03 (diag) to 0.07 (cov) cm on torus - events, against 0.06 to 0.15 cm for same-polarity tables.
 5. **The common sample.** Choosing it without the CCDB table raises the counts from 1,205 to 1,271 (torus -) and from 2,919 to
    3,126 (torus +); the diag-versus-cov differences changed by less than one bootstrap sigma (width) compared with the
    first version.
