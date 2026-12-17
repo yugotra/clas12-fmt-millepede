@@ -83,7 +83,12 @@ updates the constants.
 
 Run the tests with `python3 -m unittest discover -s tests`. The swimmer's field switching (torus and solenoid scales
 following each event, in one JVM) is checked separately; it needs coatjava and its field maps and exits with status 0
-when all checks pass: `CLAS12DIR=/path/to/coatjava tests/field_switch/run_check.sh`.
+when all checks pass: `COATJAVA=/path/to/coatjava tests/field_switch/run_check.sh` (it also needs a JDK 21 or newer, as
+`build.sh` does). It covers the scale and shift handling of one Swimmer; the per-event call in the Hipo reader was checked
+once by hand: one job over a torus-negative and a torus-positive file (`track.source=swim`, either file order) gives
+exactly the residual rows of the two separate jobs, and the log shows the single field change. Both files have the same
+solenoid sign and the FMT plane does not feel the torus sign, so this shows that the call fires and breaks nothing, not
+that a missed switch would be visible. The field state is global to the JVM: use one Swimmer per job.
 
 ## Caveats
 
