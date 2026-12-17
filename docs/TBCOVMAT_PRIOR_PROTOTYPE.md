@@ -179,7 +179,19 @@ What it shows:
    +-0.008 mm (about 3 sigma), is the same as the rho = 0 result with reference-line derivatives, does not change
    between `mid` and `true`, and is the same for both priors. It is therefore not the derivative line, not the
    correlation and not a hit-model mismatch (noise-free residuals are exactly zero); it may also be partly a
-   fluctuation, since it is only 3 sigma on 30 seeds. Its cause is not found. On data the corresponding effect (the
+   fluctuation, since it is only 3 sigma on 30 seeds. Its cause is not found.
+
+   **It is not the cuts or the down-weighting.** `config/toy.properties` switches on `pede.chisqcut 30 6` and
+   `outlierdownweighting 3` (off by default in pede), and the matching uses `match.maxChi2ndf` 15, a 10 mm window and the
+   diagonal prior for its chi2. With true-line derivatives, noise free, nothing injected, 30 fresh seeds, one track per
+   event (diag / cov), every one of these switched off (`pede.chisqcut=none`, `pede.outlierdownweighting=none`,
+   `match.maxChi2ndf=1e9`, `match.window_mm=200`, `track.cov.matchPrior=cov`) gives +0.037 +-0.010 / +0.024 +-0.008 mm, a
+   paired change of +0.010 +-0.006 / +0.002 +-0.002 from the baseline above; the pede cuts alone off give +0.031 /
+   +0.021 (paired change +0.004 +-0.005 / -0.000 +-0.002) and the matching alone off +0.026 / +0.023 (paired change
+   -0.000 +-0.002 / +0.002 +-0.001). So the remainder does not come from selecting or down-weighting tracks by their
+   reference error. Nor does it come from the second-order error of the local residual model: with derivatives on the
+   mid line, which cancels that term, the bias is exactly the average of the reference-line and true-line values, no
+   better. The runs share seeds 21 to 50 and are not independent of each other. On data the corresponding effect (the
    derivatives are taken on the DC reference line) exists whenever the reference errors are large and correlated,
    as with TBCovMat; the toy size is 0.03 to 0.04 mm in dZ, small against the 0.5 to 0.7 mm differences between
    priors. The usual remedy, recomputing the global derivatives on the line fitted through the FMT hits before the

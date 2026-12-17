@@ -76,6 +76,8 @@ public class ToyEventProvider implements EventProvider {
         this.solenoidScale = cfg.getD("toy.solenoid", 0.0);
         if (vcovOn) {
             if (swimmer == null) throw new IllegalArgumentException("toy.vcov.enable needs the swimmer (coatjava field maps)");
+            if (!cfg.get("toy.derivLine", "ref").equals("ref"))
+                throw new IllegalArgumentException("toy.derivLine is not implemented for toy.vcov.enable (use ref)");
             // no default: a silent zero field would make every track a straight line
             if (!cfg.has("toy.torus") || !cfg.has("toy.solenoid"))
                 throw new IllegalArgumentException("toy.vcov.enable needs toy.torus and toy.solenoid (field scales, e.g. -1 and -1)");
