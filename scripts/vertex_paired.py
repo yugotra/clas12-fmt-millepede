@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Paired comparison of FMT-refit vertex consistency between alignment tables.
 
-usage: vertex_paired.py --ref LABEL [--boot 300] [--pid 11] label1=refit1.csv label2=refit2.csv ...
+usage: vertex_paired.py --ref LABEL [--sample-sets a,b,...] [--boot 300] [--pid 11] label1=refit1.csv label2=refit2.csv ...
 
 All CSVs come from fmt_refit_vertex.groovy on the same events, so row i is the same DC track in every file. The
-sample is the electrons (pid, forward status, |chi2pid| < 5, vertex within 2 cm of the axis) whose FMT refit exists
-in every file and has |vz_fmt - vz_dc| < 5 cm. For every set the script prints the median FMT-refit chi2 and the
-68 % half-width of vz_fmt - vz_dc, and for every set other than --ref the paired bootstrap difference of both to
-the reference set (the same resampled tracks in every set). This measures consistency of the FMT refit with the DC
-vertex, not absolute geometry; the DC vertex error is part of the width.
+tracks are the electrons (pid, forward status, |chi2pid| < 5, vertex within 2 cm of the axis). A track enters the
+common sample if its FMT refit exists and has |vz_fmt - vz_dc| < 5 cm in every set named by --sample-sets (default:
+all sets; name only the sets being compared, so that a much worse table, e.g. the CCDB one, does not choose the
+sample). A set outside --sample-sets is evaluated on the common sample tracks where its own refit passes.
+For every set the script prints the number of tracks, the median FMT-refit chi2, the median of vz_fmt - vz_dc (the
+offset of the whole distribution: the only one of the three numbers that sees a z shift of the alignment) and the
+68 % half-width of vz_fmt - vz_dc (blind to a shift), and for every set other than --ref the paired bootstrap
+difference of all three to the reference set (the same resampled tracks in every set). This measures the FMT
+refit relative to the DC vertex, not absolute geometry: the DC vertex error is part of the width and its bias is
+part of the offset. An absolute answer needs the target walls (vertex_compare.py --edges, many more events).
 """
 import argparse, csv
 import numpy as np
@@ -31,6 +36,7 @@ def main():
     ap.add_argument('sets', nargs='+'); ap.add_argument('--ref', required=True)
     ap.add_argument('--boot', type=int, default=300); ap.add_argument('--pid', type=int, default=11)
     ap.add_argument('--seed', type=int, default=7)
+    ap.add_argument('--sample-sets', default=None, help='comma-separated labels that define the common sample (default: all)')
     a = ap.parse_args()
     D = {}
     for s in a.sets:
@@ -40,11 +46,18 @@ def main():
     for k, d in D.items():
         if len(d['vz_dc']) != n or not np.allclose(d['vz_dc'], D[a.ref]['vz_dc']):
             raise SystemExit('the DC columns of %s differ from %s: the files are not paired' % (k, a.ref))
+    def passes(d): return np.isfinite(d['vz_fmt']) & (np.abs(d['vz_fmt'] - d['vz_dc']) < 5)
+    names = list(D) if a.sample_sets is None else a.sample_sets.split(',')
+    for k in names:
+        if k not in D: ap.error('--sample-sets: unknown label %s' % k)
     ok = np.ones(n, bool)
-    for d in D.values(): ok &= np.isfinite(d['vz_fmt']) & (np.abs(d['vz_fmt'] - d['vz_dc']) < 5)
+    for k in names: ok &= passes(D[k])
     idx = np.where(ok)[0]
-    print('%d DC electrons, %d with a refit in every set' % (n, len(idx)))
-    stat = lambda d, ix: (np.median(d['chi2_fmt'][ix]), half68(d['vz_fmt'][ix] - d['vz_dc'][ix]))
+    print('%d DC electrons, %d in the common sample (refit passes in: %s)' % (n, len(idx), ', '.join(names)))
+    def stat(d, ix):
+        ix = ix[passes(d)[ix]]
+        dv = d['vz_fmt'][ix] - d['vz_dc'][ix]
+        return (np.median(d['chi2_fmt'][ix]), np.median(dv), half68(dv), len(ix))
     rng = np.random.default_rng(a.seed)
     boots = {k: [] for k in D}
     for _ in range(a.boot):
@@ -52,11 +65,12 @@ def main():
         for k, d in D.items(): boots[k].append(stat(d, ix))
     boots = {k: np.array(v) for k, v in boots.items()}
     for k, d in D.items():
-        c, w = stat(d, idx)
-        line = '  %-8s median chi2_fmt %6.2f  68%% half-width of vz_fmt-vz_dc %.3f cm' % (k, c, w)
+        c, m, w, nk = stat(d, idx)
+        line = '  %-14s n %5d  median chi2 %5.2f  median dvz %+.4f cm  half-width %.3f cm' % (k, nk, c, m, w)
         if k != a.ref:
-            dc = boots[k][:, 0] - boots[a.ref][:, 0]; dw = boots[k][:, 1] - boots[a.ref][:, 1]
-            line += '  | vs %s: dchi2 %+.2f+-%.2f, dwidth %+.4f+-%.4f' % (a.ref, dc.mean(), dc.std(), dw.mean(), dw.std())
+            diff = boots[k][:, :3] - boots[a.ref][:, :3]
+            line += '  | vs %s: dchi2 %+.2f+-%.2f, dmedian %+.4f+-%.4f, dwidth %+.4f+-%.4f' % (
+                a.ref, diff[:, 0].mean(), diff[:, 0].std(), diff[:, 1].mean(), diff[:, 1].std(), diff[:, 2].mean(), diff[:, 2].std())
         print(line)
 
 
