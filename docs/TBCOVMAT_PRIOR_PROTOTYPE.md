@@ -137,16 +137,28 @@ What it shows:
    iterations either: the result is identical after 2, 4, 8 and 12 iterations. It stays at 2 to 5 % of the injected
    shift, 15 times smaller than the 0.5 to 0.7 mm shifts between the priors on data.
 
-   Follow-up scan (20 seeds each, exact claim, diag x1 / cov x1, `--truth`): with every true offset zero the bias is
-   +0.035 / +0.029 mm; a second set of 40 independent seeds (`--seed0 21`) gives +0.043 +-0.006 / +0.041 +-0.006 mm
-   (about 7 sigma), so it is real and it is the same for both priors. It does not depend on the injected dZ between -1.5
-   and +1.5 mm (+0.037 / +0.030 / +0.041 diag at -1.5 / 0 / +1.5; +0.032 / +0.022 / +0.032 cov), is unchanged when dX,
-   dY and rotZ are also zero (+0.043 / +0.040 with only dZ = 1.5), and is larger at dZ = +3 mm (+0.065 / +0.058, about two
-   sigma above the flat level; a derivative error below 1 % is not excluded). A bias with nothing injected points to a
-   mismatch between the way the toy makes hits and the way the fit models them (the toy truth is built with the fit's
-   geometry classes), not to the prior, and the prior comparison is unaffected because both priors share it. The cause is
-   not found. The five scan configurations share seeds 1 to 20, so they are not independent of each other. In rigid-stack
+   Follow-up scan (exact claim, diag x1 / cov x1, `--truth`, `--seed0`). With every true offset zero the bias is
+   +0.035 / +0.029 mm on seeds 1 to 20 and +0.043 +-0.006 / +0.041 +-0.006 mm on 40 independent seeds (about 7 sigma), so
+   it is real, and it is the same for both priors. It is unchanged when dX, dY and rotZ are also zero (+0.043 / +0.040
+   with only dZ = 1.5 mm). Against the injected dZ it is even: +0.037 / +0.030 / +0.041 mm (diag) at -1.5 / 0 / +1.5 and
+   +0.065 at +3, paired per seed against dZ = 0: +0.007 +-0.007 at -1.5 and +0.034 +-0.015 at +3 (cov: +0.011 +-0.008,
+   +0.036 +-0.011). A term of about +0.009 mm at +-1.5 mm that grows as dZ squared predicts +0.036 at +3, which is what is
+   seen, but the paired errors are no smaller than the unpaired ones, so this is a consistent reading and not a
+   measurement. The five scan configurations share seeds 1 to 20 and are not independent of each other. In rigid-stack
    mode the three dZ are one parameter, so there is no separate L1 bias.
+
+   **It is not a mismatch of the hit model.** (This replaces an earlier reading in this note.) A noise-free toy with
+   nothing injected and no error on the reference track (strip sigma 0, no quantisation, no noise clusters, efficiency 1,
+   `toy.sigmaTrack*` and `toy.sigmaSlope*` 0) gives residuals of exactly 0.0 on all 12,917 hits, over the whole range of
+   slopes, so the geometry and the hit generation agree. With the correlated reference-track errors on, and still noise
+   free and nothing injected, the dZ bias is +0.044 +-0.010 / +0.034 +-0.007 mm (diag / cov, 30 fresh seeds), and it falls
+   with the size of those errors: +0.014 +-0.005 / +0.010 +-0.004 at half the error, +0.005 +-0.003 / +0.003 +-0.002 at a
+   quarter (the claimed covariance is scaled with the truth for cov; the diagonal prior is not). A constant bias would
+   stay at 0.04; the fall is close to the square of the error (ratios 0.32 and 0.11 against 0.25 and 0.06 expected,
+   with errors of 0.1 to 0.15 in the ratios). That is the signature of a second-order effect of the reference-track error
+   (the fit linearises the hit prediction around the reference line, which is off by about 5 mm and 2 mrad), not of a
+   hit-model mismatch. The mechanism is not isolated, and the prior comparison is unaffected because both priors share
+   the bias.
 2. **The covariance prior has a smaller scatter** (0.038 to 0.047 mm against 0.044 to 0.068 mm for the diagonal prior)
    and its scatter does not depend on its scale for scale >= 0.19. That reproduces the qualitative behaviour on data
    (z insensitive to prior size under the covariance prior).
@@ -177,16 +189,24 @@ same correlation for every track, and a bias that is the same for every track. I
 The earlier toys hand the aligner a covariance of the line parameters at the FMT plane directly, so they never
 exercised `Swimmer.lineCovariance`, the transport from the DC vertex covariance (x, y, z, theta, phi, p) to
 (x0, y0, tx, ty) with its z column. `toy.vcov.enable=true` (needs coatjava and its field maps; `toy.torus` and
-`toy.solenoid` set the field) does. Tracks are drawn at a true vertex state and swum to the plane with the coatjava
+`toy.solenoid` are required and set the field scales, -1 and -1 in every run below) does. Tracks are drawn at a true vertex state and swum to the plane with the coatjava
 swimmer; the reference track is the swim of the vertex state perturbed by errors drawn in the 25 degree tilted sector
 frame (sigma 6 mm, 6 mm, 0.6 mrad, 9.7 mrad, 0.6 % in p, so the lab matrix has rank five and var(z) = sin^2(25)
 var(x_t)); the track carries that lab covariance as `cov6`, as TBCovMat does. `toy.vcov.trueScale` multiplies the true
 errors to make the claim too wide.
 
-1. **Monte Carlo check of `lineCovariance`** (`tests/vcov_toy/run_check.sh`, 4 tracks in sectors 1, 3, 5, 2 with both
-   charges, 40,000 draws each): the model variances agree with the empirical ones to 1.2 % at worst and the
-   correlations to 0.010. The negative control, the same transport with the z row and column of the vertex covariance
-   dropped (what the first prototype did), deviates by 0.18 to 0.34, so the check can see the omission.
+1. **Monte Carlo check of `lineCovariance`** (`tests/vcov_toy/run_check.sh`, opt-in, about 20 s): 48 cases, namely
+   12 tracks (all six sectors, theta 10 to 32 degrees, p 2.5 to 7 GeV, both charges) in each of the four combinations of
+   solenoid and torus sign, 20,000 vertex draws each in the tilted five-parameter frame, swum with the coatjava
+   swimmer. Every element of the 4x4 line covariance is compared with the sample covariance: the variances agree to 3.3 %
+   at worst, the off-diagonal elements (normalised) to 0.030, and the mean whitened chi2 of the deviations from the
+   nominal swim is within 0.052 of 4. The negative control, the same transport with the z row and column of the vertex
+   covariance dropped (what the first prototype did), is seen in all 48 cases (deviation 0.104 to 0.415). The torus sign
+   does not change the swim at the FMT plane, so the field combinations mainly test the solenoid sign; there is no
+   multiple scattering in this check. It tests the algebra and units of the transport against the swimmer. That
+   TBCovMat has the (x, y, z, theta, phi, p) layout assumed is a separate fact, taken from the coatjava source
+   (Track.java, jm to jt to js) and from the data (C33 / C11 = tan^2 25 degrees on 7,113 of 7,113 tracks, and
+   `REC::CovMat` equal to `TBCovMat`); the order of theta, phi and p was not checked against the data.
 2. **Consistency of the toy itself**: the mean chi2 of (reference - true) against the derived line covariance is 4.011
    for four parameters, and e^2/var is 1.00 to 1.01 in each of x0, y0, tx, ty (20,000 tracks).
 3. **Through the aligner** (one seed of 20,000 events, no noise clusters, matching window 40 mm, injected dX 0.8,

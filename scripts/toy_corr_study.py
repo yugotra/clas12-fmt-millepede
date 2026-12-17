@@ -9,14 +9,11 @@ seeds of the fitted constants, and the mean error reported by pede.
 usage: toy_corr_study.py -w WORKDIR [-s NSEEDS] [-e NEVENTS] [-n NITER] [-j JOBS] [--scenarios a,b] [--out results.json]
 needs PEDE in the environment and a built jar (./build.sh).
 """
-import argparse, concurrent.futures as cf, json, math, os, re, statistics, subprocess, sys
+import argparse, concurrent.futures as cf, hashlib, json, math, os, re, statistics, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 
-TRUE = {  # injected truth: one rigid stack (equal dZ), as in the field-on three-disk recipe
-    'dX': 0.8, 'dY': -0.5, 'dZ': 1.5, 'rotZ': (0.3, -0.4, 0.15),
-}
 BASE = [
     '--toy.corr.enable=true', '--toy.corr.sigmaX_mm=2.1', '--toy.corr.sigmaSlope_mrad=0.57',
     '--toy.corr.rho=-0.95', '--toy.corr.spread=0.3',
@@ -72,9 +69,13 @@ def parse_run(work, niter):
 
 def one(args):
     root, scen, prior, seed, nev, niter, extra, tr = args
-    work = os.path.join(root, '%s__%s__s%d' % (scen.replace(' ', '_'), prior.replace(' ', '_'), seed))
+    opts = BASE + truth_opts(tr) + SCENARIOS[scen] + PRIORS[prior] + extra + ['--toy.seed=%d' % seed]
+    # the directory name carries a hash of everything that defines the run, so that a changed --truth, --extra, event
+    # count or iteration count never picks up the fits of an earlier call in the same -w
+    tag = hashlib.sha1('\0'.join(opts + [str(nev), str(niter)]).encode()).hexdigest()[:8]
+    work = os.path.join(root, '%s__%s__s%d__%s' % (scen.replace(' ', '_'), prior.replace(' ', '_'), seed, tag))
     cmd = [os.path.join(HERE, 'run_alignment.sh'), '-c', os.path.join(REPO, 'config/toy.properties'), '-w', work, '-n', str(niter)]
-    for o in BASE + truth_opts(tr) + SCENARIOS[scen] + PRIORS[prior] + extra + ['--toy.seed=%d' % seed]:
+    for o in opts:
         cmd += ['-x', o]
     cmd.append('toy:%d' % nev)
     if not os.path.exists(os.path.join(work, 'it%d_align_out.txt' % niter)):

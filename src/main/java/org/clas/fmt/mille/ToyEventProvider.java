@@ -75,6 +75,9 @@ public class ToyEventProvider implements EventProvider {
         this.solenoidScale = cfg.getD("toy.solenoid", 0.0);
         if (vcovOn) {
             if (swimmer == null) throw new IllegalArgumentException("toy.vcov.enable needs the swimmer (coatjava field maps)");
+            // no default: a silent zero field would make every track a straight line
+            if (!cfg.has("toy.torus") || !cfg.has("toy.solenoid"))
+                throw new IllegalArgumentException("toy.vcov.enable needs toy.torus and toy.solenoid (field scales, e.g. -1 and -1)");
             swimmer.ensureField(solenoidScale, torusScale);
         }
         // Correlated errors of the reference track at zRef: (x0, tx) and (y0, ty) each have correlation toy.corr.rho,
