@@ -57,7 +57,17 @@ public class Swimmer {
         } else {
             nFieldChanges++;
         }
-        org.jlab.clas.swimtools.Swimmer.setMagneticFieldsScales(sol, tor, solShift);
+        if (nFieldChanges == 0) {
+            org.jlab.clas.swimtools.Swimmer.setMagneticFieldsScales(sol, tor, solShift);
+        } else {
+            // coatjava's setMagneticFieldsScales does nothing once the fields are loaded (it is a once-per-JVM call),
+            // so later changes go to the field objects directly, as that method does itself
+            MagneticFields mf = MagneticFields.getInstance();
+            if (mf.getTorus() != null) mf.getTorus().setScaleFactor(tor == 0 ? 1e-6 : tor);
+            if (mf.getSolenoid() != null) mf.getSolenoid().setScaleFactor(sol == 0 ? 1e-6 : sol);
+            org.jlab.clas.swimtools.Swimmer.setSolScale(sol == 0 ? 1e-6 : sol);
+            org.jlab.clas.swimtools.Swimmer.setTorScale(tor == 0 ? 1e-6 : tor);
+        }
         swim = new Swim();
         ready = true;
         curSol = sol; curTor = tor;
