@@ -75,7 +75,7 @@ Per iteration `itN` the work directory receives `itN.bin` (Millepede binary), `i
 `itN_align_in.txt` (constants used for the predictions), `steer_itN.txt`, `itN.res`/`itN.log` (pede),
 `itN_corrections.txt` (old, delta, error, new per parameter), `itN_align_out.txt` (CCDB format, input
 of the next iteration), `itN_nuisance.txt` (DC-sector track corrections), `itN_residuals.csv` and
-`itN_summary.txt`. `-s` gives the matching window per iteration, `-x key=value` overrides any config
+`itN_summary.txt`. `-s` gives the matching window per iteration, `-x --key=value` (repeatable) overrides any config
 key, `-p` adds pede settings, `-a/-u` start from previous constants/nuisance files. A single pass is
 `bin/fmt-mille -c cfg -o prefix [--key=value] files`. Use a fresh work directory for every driver
 run: it refuses to overwrite iteration outputs. The converter checks every floated label before it

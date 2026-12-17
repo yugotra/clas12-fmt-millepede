@@ -426,7 +426,7 @@ public class Aligner {
                 if (csv != null && csvRows < csvMax) {
                     csvRows++;
                     csv.printf(Locale.US, "%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.2f,%.2f,%d,%d,%d,%d,%.1f,%d,%d,%d,%.2f,%.3f,%d,%.3f,%.1f,%.2f%n",
-                            nEvents, ev.run(), L, m.resid, m.lx, m.ly, m.g.x(), m.g.y(), m.g.z(), t.p, t.theta(), t.phi(), t.sector, t.q, t.pid,
+                            ev.eventNumber() > 0 ? ev.eventNumber() : nEvents, ev.run(), L, m.resid, m.lx, m.ly, m.g.x(), m.g.y(), m.g.z(), t.p, t.theta(), t.phi(), t.sector, t.q, t.pid,
                             m.clu.size, m.clu.energy, m.clu.seedStrip, m.clu.region, best.size(), chi2, m.pull, t.fmtRefit ? 1 : 0, sigma, m.clu.time, m.d2);
                 }
             }

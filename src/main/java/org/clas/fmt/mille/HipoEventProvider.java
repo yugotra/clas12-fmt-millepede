@@ -64,8 +64,14 @@ public class HipoEventProvider implements EventProvider {
 
     public String activeSource() { return activeSource; }
 
+    private void closeReader() {
+        if (reader != null) { reader.close(); reader = null; }
+    }
+
+    @Override public void close() { closeReader(); }
+
     private boolean openNext() {
-        if (reader != null) { reader = null; }
+        closeReader();
         fileIdx++;
         nReadThisFile = 0;
         if (fileIdx >= files.size()) return false;
@@ -103,7 +109,7 @@ public class HipoEventProvider implements EventProvider {
         if (maxEvents > 0 && nRead >= maxEvents + skipEvents) return false;
         while (true) {
             if (reader == null && !openNext()) return false;
-            if (!reader.hasNext() || (maxPerFile > 0 && nReadThisFile >= maxPerFile)) { reader = null; continue; }
+            if (!reader.hasNext() || (maxPerFile > 0 && nReadThisFile >= maxPerFile)) { closeReader(); continue; }
             reader.nextEvent(event);
             nRead++; nReadThisFile++;
             if (nRead <= skipEvents) continue;
@@ -122,6 +128,8 @@ public class HipoEventProvider implements EventProvider {
                 eventNumber = bRun.getInt("event", 0);
                 torus = bRun.getFloat("torus", 0);
                 solenoid = bRun.getFloat("solenoid", 0);
+                // the field of this event, before any swim: a job may mix files of both torus polarities
+                if (swimmer != null) swimmer.ensureField(solenoid, torus);
             }
         }
         // clusters

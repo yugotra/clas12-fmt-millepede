@@ -28,21 +28,45 @@ public class Swimmer {
         this.solShift = solShiftCm;
     }
 
-    /** Initialise the field maps with the run scales (from RUN::config). Called once. */
-    public synchronized void init(double solenoidScale, double torusScale) {
-        if (ready) return;
-        try {
-            String mapDir = CLASResources.getResourcePath("etc") + "/data/magfield";
-            MagneticFields.getInstance().initializeMagneticFields(mapDir, torusMap, solenoidMap);
-        } catch (Exception e) {
-            throw new RuntimeException("cannot initialise magnetic fields: " + e.getMessage(), e);
+    private Double overrideSol = null, overrideTor = null;
+    private double curSol = Double.NaN, curTor = Double.NaN;
+    private int nFieldChanges = 0;
+
+    /** Fixed solenoid and/or torus scales (null = follow the event); set before the first event. */
+    public synchronized void setOverrides(Double solenoidScale, Double torusScale) {
+        this.overrideSol = solenoidScale;
+        this.overrideTor = torusScale;
+    }
+
+    /**
+     * Apply the field scales of the current event (RUN::config). The maps are loaded on first use; afterwards the
+     * scales are re-applied whenever they change, so that one job can mix files of both torus polarities. A no-op
+     * when nothing changed.
+     */
+    public synchronized void ensureField(double solenoidScale, double torusScale) {
+        double sol = overrideSol != null ? overrideSol : solenoidScale;
+        double tor = overrideTor != null ? overrideTor : torusScale;
+        if (ready && sol == curSol && tor == curTor) return;
+        if (!ready) {
+            try {
+                String mapDir = CLASResources.getResourcePath("etc") + "/data/magfield";
+                MagneticFields.getInstance().initializeMagneticFields(mapDir, torusMap, solenoidMap);
+            } catch (Exception e) {
+                throw new RuntimeException("cannot initialise magnetic fields: " + e.getMessage(), e);
+            }
+        } else {
+            nFieldChanges++;
         }
-        org.jlab.clas.swimtools.Swimmer.setMagneticFieldsScales(solenoidScale, torusScale, solShift);
+        org.jlab.clas.swimtools.Swimmer.setMagneticFieldsScales(sol, tor, solShift);
         swim = new Swim();
         ready = true;
-        System.out.printf(Locale.US, "[fmt-mille] swimmer ready: solenoid scale %.3f torus scale %.3f solenoid shift %.2f cm%n",
-                solenoidScale, torusScale, solShift);
+        curSol = sol; curTor = tor;
+        System.out.printf(Locale.US, "[fmt-mille] swimmer %s: solenoid scale %.3f torus scale %.3f solenoid shift %.2f cm%n",
+                nFieldChanges == 0 ? "ready" : "field scales changed", sol, tor, solShift);
     }
+
+    /** Initialise the field maps with the run scales (kept for callers that set them once). */
+    public synchronized void init(double solenoidScale, double torusScale) { ensureField(solenoidScale, torusScale); }
 
     public boolean isReady() { return ready; }
 
