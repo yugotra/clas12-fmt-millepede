@@ -71,7 +71,8 @@ public class FieldSwitchCheck {
         so.ensureField(-1, -1);
         check(mf0.getSolenoid().getScaleFactor() == 1.0 && mf0.getTorus().getScaleFactor() == -1.0, "override solenoid +1 beats the event's -1, torus follows the event");
         double[] ov30 = so.swimToZ(0, 0, -2, th, ph, p, -1, 30.0);
-        check(dist(ov30, at30[2]) < 1e-9, "the overridden swim equals the (+1,+1) swim at z = 30 cm");
+        // the torus differs (-1 against +1) and the swim at z = 30 cm is only insensitive to it to within 1e-3
+        check(dist(ov30, at30[2]) < 1e-3, String.format(Locale.US, "the overridden swim equals the (+1,+1) swim at z = 30 cm to %.1e (< 1e-3)", dist(ov30, at30[2])));
 
         // solenoid shift
         Swimmer sh = new Swimmer(null, Arrays.asList(1, 2, 3), "Symm_torus_r2501_phi16_z251_24Apr2018.dat",
