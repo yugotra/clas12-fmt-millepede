@@ -28,6 +28,7 @@ public class Swimmer {
         this.solShift = solShiftCm;
     }
 
+    private static String loadedMaps = null;   // torus and solenoid map names loaded in this JVM
     private Double overrideSol = null, overrideTor = null;
     private double curSol = Double.NaN, curTor = Double.NaN;
     private int nFieldChanges = 0;
@@ -48,11 +49,23 @@ public class Swimmer {
         double tor = overrideTor != null ? overrideTor : torusScale;
         if (ready && sol == curSol && tor == curTor) return;
         if (!ready) {
-            try {
-                String mapDir = CLASResources.getResourcePath("etc") + "/data/magfield";
-                MagneticFields.getInstance().initializeMagneticFields(mapDir, torusMap, solenoidMap);
-            } catch (Exception e) {
-                throw new RuntimeException("cannot initialise magnetic fields: " + e.getMessage(), e);
+            // The maps are loaded once per JVM: a second call to initializeMagneticFields replaces the global field
+            // objects, but the coatjava swim code keeps using the old ones, so later scale and shift changes would
+            // silently not reach the swim. A second Swimmer therefore reuses the loaded maps (the field state is
+            // global to the JVM, so a job should use one Swimmer).
+            synchronized (Swimmer.class) {
+                String key = torusMap + "|" + solenoidMap;
+                if (loadedMaps == null) {
+                    try {
+                        String mapDir = CLASResources.getResourcePath("etc") + "/data/magfield";
+                        MagneticFields.getInstance().initializeMagneticFields(mapDir, torusMap, solenoidMap);
+                    } catch (Exception e) {
+                        throw new RuntimeException("cannot initialise magnetic fields: " + e.getMessage(), e);
+                    }
+                    loadedMaps = key;
+                } else if (!loadedMaps.equals(key)) {
+                    throw new IllegalStateException("field maps " + loadedMaps + " are already loaded in this JVM; cannot load " + key);
+                }
             }
         } else {
             nFieldChanges++;
