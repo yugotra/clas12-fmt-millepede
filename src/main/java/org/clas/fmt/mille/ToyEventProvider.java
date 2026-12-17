@@ -25,6 +25,9 @@ public class ToyEventProvider implements EventProvider {
     private final double thetaMin, thetaMax, pMin, pMax, vzMin, vzMax;
     private final int noise;
     private final boolean quantize;
+    // correlated reference-track errors (toy.corr.*) and a systematic radial bias of the reference track (toy.bias.*)
+    private final boolean corrOn;
+    private final double cSigX, cSigT, cRho, cSpread, cInfl, biasR, biasS, tailFrac, tailScale;
     private long n = 0;
     private List<Track> tracks;
     private List<Cluster>[] clusters;
@@ -50,6 +53,22 @@ public class ToyEventProvider implements EventProvider {
         this.vzMin      = cfg.getD("toy.vzMin_cm", -5.0);
         this.vzMax      = cfg.getD("toy.vzMax_cm", 5.0);
         this.noise      = cfg.getI("toy.noiseClusters", 1);
+        // Correlated errors of the reference track at zRef: (x0, tx) and (y0, ty) each have correlation toy.corr.rho,
+        // core widths toy.corr.sigmaX_mm / toy.corr.sigmaSlope_mrad, times a per-track lognormal factor exp(spread * N(0,1)).
+        // The covariance claimed to the aligner is the true one times toy.corr.claimInflation^2 (a Kalman covariance
+        // that is too wide has inflation > 1). toy.bias.radial_mm / radialSlope_mrad shift the reference track along the
+        // azimuth of the track, a systematic that no covariance describes (the polarity-odd DC bias is of this kind).
+        this.corrOn  = cfg.getB("toy.corr.enable", false);
+        this.cSigX   = cfg.getD("toy.corr.sigmaX_mm", 2.1);
+        this.cSigT   = cfg.getD("toy.corr.sigmaSlope_mrad", 0.57);
+        this.cRho    = cfg.getD("toy.corr.rho", -0.95);
+        this.cSpread = cfg.getD("toy.corr.spread", 0.3);
+        this.cInfl   = cfg.getD("toy.corr.claimInflation", 1.0);
+        // a fraction toy.corr.tailFrac of tracks has its true error widened by toy.corr.tailScale; the claim does not know
+        this.tailFrac  = cfg.getD("toy.corr.tailFrac", 0.0);
+        this.tailScale = cfg.getD("toy.corr.tailScale", 3.0);
+        this.biasR   = cfg.getD("toy.bias.radial_mm", 0.0);
+        this.biasS   = cfg.getD("toy.bias.radialSlope_mrad", 0.0);
         // truth = nominal geometry (zero constants) + true offsets, independent of the constants the
         // aligner currently uses (so that iterations converge to a fixed target); toy.relative=true adds
         // the offsets to the aligner's constants instead (single-pass closure tests)
@@ -101,8 +120,28 @@ public class ToyEventProvider implements EventProvider {
             // reference track = true line smeared (DC extrapolation resolution)
             double sPos = Math.hypot(sigmaTrack, msTrack / p), sSlp = Math.hypot(sigmaSlope, msSlope / p);
             TrackLine ref = trueLine.copy();
-            ref.xr += gaus(sPos); ref.yr += gaus(sPos); ref.sx += gaus(sSlp); ref.sy += gaus(sSlp);
+            double[][] claim = null;
+            if (corrOn) {
+                double f = Math.exp(cSpread * rnd.nextGaussian());
+                double ft = (tailFrac > 0 && rnd.nextDouble() < tailFrac) ? f * tailScale : f;
+                double sx0 = cSigX * ft, st = cSigT * ft, rs = Math.sqrt(1 - cRho * cRho);
+                double ux = rnd.nextGaussian(), vx = rnd.nextGaussian(), uy = rnd.nextGaussian(), vy = rnd.nextGaussian();
+                ref.xr += sx0 * ux / 10.;                          ref.sx += st * (cRho * ux + rs * vx) * 1e-3;
+                ref.yr += sx0 * uy / 10.;                          ref.sy += st * (cRho * uy + rs * vy) * 1e-3;
+                double k2 = cInfl * cInfl * f * f;
+                claim = new double[4][4];
+                claim[0][0] = claim[1][1] = k2 * cSigX * cSigX;
+                claim[2][2] = claim[3][3] = k2 * cSigT * cSigT;
+                claim[0][2] = claim[2][0] = claim[1][3] = claim[3][1] = k2 * cRho * cSigX * cSigT;
+            } else {
+                ref.xr += gaus(sPos); ref.yr += gaus(sPos); ref.sx += gaus(sSlp); ref.sy += gaus(sSlp);
+            }
+            if (biasR != 0 || biasS != 0) {
+                ref.xr += biasR / 10. * Math.cos(ph); ref.yr += biasR / 10. * Math.sin(ph);
+                ref.sx += biasS * 1e-3 * Math.cos(ph); ref.sy += biasS * 1e-3 * Math.sin(ph);
+            }
             Track t = new Track();
+            t.toyCov = claim;
             t.index = it; t.id = it; t.q = rnd.nextBoolean() ? -1 : 1; t.pid = t.q < 0 ? 11 : 2212;
             t.sector = 1 + (int) (Math.floor((Math.toDegrees(ph) + 30 + 360) / 60.) % 6);
             double dz = 1 / Math.sqrt(1 + ref.sx * ref.sx + ref.sy * ref.sy);

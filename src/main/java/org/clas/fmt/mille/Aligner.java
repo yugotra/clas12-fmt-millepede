@@ -94,8 +94,14 @@ public class Aligner {
         if (!priorCov || nLocal != 4) return null;
         if (t.priorCovTried) return t.priorCov4;
         t.priorCovTried = true;
-        if (swimmer == null || !swimmer.isReady() || t.cov6 == null) { nCovMissing++; return null; }
-        double[][] c = swimmer.lineCovariance(t, zRef);
+        double[][] c;
+        if (t.toyCov != null) {
+            c = new double[4][4];
+            for (int i = 0; i < 4; i++) c[i] = t.toyCov[i].clone();
+        } else {
+            if (swimmer == null || !swimmer.isReady() || t.cov6 == null) { nCovMissing++; return null; }
+            c = swimmer.lineCovariance(t, zRef);
+        }
         if (c == null) { nCovBad++; return null; }
         for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) c[i][j] *= covScale;
         c[0][0] += covFloorXY * covFloorXY; c[1][1] += covFloorXY * covFloorXY;

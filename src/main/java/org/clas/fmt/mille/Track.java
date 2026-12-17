@@ -21,6 +21,8 @@ public class Track {
     /** Prior covariance of the local line parameters (x0, y0 [mm], tx, ty [mrad]) at zRef, derived from cov6; null if unavailable. */
     public double[][] priorCov4 = null;
     public boolean priorCovTried = false;
+    /** Claimed covariance of (x0, y0 [mm], tx, ty [mrad]) supplied directly by the toy; replaces cov6 plus the swim when set. */
+    public double[][] toyCov = null;
 
     /** State at each FMT layer: lab position (cm) and unit direction. */
     public static class State {

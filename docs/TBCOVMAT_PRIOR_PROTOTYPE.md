@@ -60,6 +60,60 @@ scale 1), 6.46 mm (cov, scale 0.19). A correlated prior is not what makes the tw
 evaluating on the rest, the residual widths of the diagonal- and covariance-prior tables agree within about 0.03 mm
 per layer, and both beat the starting table in layer 1. A 0.3 mm shift of a layer offset is hidden in a 1.7 mm width.
 
+## Correlated-error toy
+
+`scripts/toy_corr_study.py` runs the toy with reference-track errors drawn from a covariance with corr(x0, tx) = -0.95
+(core widths 2.1 mm and 0.57 mrad times a per-track lognormal factor of width 0.3; claimed median sigma(x0) 4.8 mm,
+sigma(tx) 1.3 mrad, as in the data). One rigid stack (equal dZ), injected dZ = 1.5 mm, sector nuisance off, 20,000
+events, 4 iterations, 20 seeds. Every prior sees the same events for a given seed. Bias is fit minus truth, mean over
+20 seeds, with the seed-to-seed scatter; the claimed covariance is 2.3 times too wide in "wide" (the data situation)
+and exact in "exact".
+
+dZ bias +- scatter [pede error], mm:
+
+| prior | exact | wide | wide, radial bias +0.5 mm | wide, radial bias -0.5 mm | wide, 10 % tracks 3x worse |
+|---|---|---|---|---|---|
+| diag x0.5 | +0.036+-0.068 [0.014] | same | -1.207+-0.070 | +1.277+-0.064 | +0.029+-0.081 |
+| diag x1 | +0.041+-0.049 [0.025] | same | -1.205+-0.051 | +1.285+-0.047 | +0.043+-0.049 |
+| diag x2 | +0.050+-0.044 [0.049] | same | -1.196+-0.044 | +1.295+-0.045 | +0.059+-0.048 |
+| diag x4 | +0.056+-0.044 [0.098] | same | -1.191+-0.044 | +1.302+-0.044 | +0.068+-0.051 |
+| cov x0.19 | +0.031+-0.047 [0.017] | +0.033+-0.040 [0.039] | -1.211+-0.040 | +1.278+-0.040 | +0.039+-0.045 |
+| cov x1 | +0.033+-0.040 [0.039] | +0.034+-0.038 [0.090] | -1.211+-0.038 | +1.278+-0.039 | +0.045+-0.053 |
+| cov x2 | +0.034+-0.038 [0.055] | +0.034+-0.040 [0.127] | -1.211+-0.040 | +1.278+-0.041 | +0.047+-0.057 |
+
+(The diagonal prior does not use the claim, so its "exact" and "wide" rows are the same runs. dX, dY and rotZ are
+unbiased within 0.01 mm / 0.01 deg for every prior and are not tabulated. cov x0.05 is also in the sweep.)
+
+What it shows:
+
+1. **With zero-mean correlated errors every prior is nearly unbiased.** The residual dZ bias is +0.03 to +0.07 mm,
+   about 3 to 7 standard errors of the 20-seed mean but only 2 to 5 % of the 1.5 mm shift. The diagonal prior's bias
+   grows with its size (+0.036 to +0.056 mm over a factor 8); the covariance prior's is flat (+0.031 to +0.034 mm).
+2. **The covariance prior has a smaller scatter** (0.038 to 0.047 mm against 0.044 to 0.068 mm for the diagonal prior)
+   and its scatter does not depend on its scale for scale >= 0.19. That reproduces the qualitative behaviour on data
+   (z insensitive to prior size under the covariance prior).
+3. **pede's error follows the prior, not the data.** The diagonal prior's error grows 0.014 to 0.098 mm over a factor 8
+   while the scatter stays near 0.045 mm; the covariance prior at the wrong scale (x1 on a claim 2.3 times too wide)
+   reports 0.090 mm for a true scatter of 0.038 mm. The data sweep (0.108 to 0.838 mm) has the same shape, so the
+   quoted errors there are set by the prior as well.
+4. **The calibration recovers the claim inflation.** The summary's suggested scale is 0.99 for the exact claim and 0.19
+   for the 2.3 times wide claim (true 0.19), so the 0.19 found on data is a measurement of the data's mismatch, within
+   this toy's one noise cluster per layer.
+5. **A coherent radial shift of the reference track is not removed by any prior.** A 0.5 mm radial shift moves the stack
+   z by -1.21 mm (+1.28 mm for the opposite sign), the same for the diagonal and the covariance prior and for every
+   prior size. The constants take their z information from the prior, so a bias in the prior's centre passes through
+   whatever its width or correlation. This matches the data result that the polarity gap of 6.3 to 6.6 mm stays under
+   both priors.
+6. **Heavy tails do not explain the data's prior-size slide.** With 10 % of tracks three times worse than claimed the
+   slide over the diagonal sweep is 0.04 mm, against 0.5 mm in the RG-D torus - data. The slide therefore needs
+   something the toy lacks (real background, selection, population-dependent biases).
+7. **A prior far too tight fails.** cov x0.05 on an exact claim (prior 4.5 times too narrow) makes pede reject more than
+   a third of the data in iteration 2, in all 20 seeds, and no result is produced. One more run failed in iteration 1
+   (tails, cov x0.5, seed 18); it is left out of that row's statistics.
+
+Caveats: the toy has one noise cluster per layer, Gaussian strips, independent x and y errors, an error model with the
+same correlation for every track, and a bias that is the same for every track. It tests the estimator, not the DC.
+
 ## What it does not show
 
 * Which set of constants is closer to the truth. Item 3 says the prior matters; nothing here says which is right.
@@ -73,7 +127,7 @@ per layer, and both beat the starting table in layer 1. A 0.3 mm shift of a laye
 
 ## What would settle it
 
-1. A toy with correlated (x0, tx) track errors of known size, to see which prior recovers injected constants without bias.
+1. ~~A toy with correlated (x0, tx) track errors~~ done, see "Correlated-error toy" above.
 2. The FMT-refit vertex comparison (`fmt_refit_vertex.groovy`, `vertex_compare.py`) with tables fitted using each prior,
    on events not used for the fit.
 3. Full-statistics samples of both polarities, with the sector nuisance terms on and off.
