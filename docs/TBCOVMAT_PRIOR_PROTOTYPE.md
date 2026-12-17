@@ -182,7 +182,27 @@ What it shows:
    seeds (51 to 110, same options, no overlap with the 30 above) the true-line value is +0.0341 +-0.0064 mm (diag, 5.4
    sigma) and +0.0283 +-0.0050 mm (cov, 5.7 sigma), against +0.0492 +-0.0063 and +0.0411 +-0.0050 for the reference line
    on the same seeds (ref - true, paired: +0.0151 +-0.0005 and +0.0129 +-0.0001). The derivative line therefore accounts
-   for about 31 % of the bias on these seeds and 38 % on the first 30, and about two thirds remain. Its cause is not found.
+   for about 31 % of the bias on these seeds and 38 % on the first 30, and about two thirds remain.
+
+   **The remainder is the acceptance cut at the disk edges, decided on the reference line.** The aligner keeps a
+   predicted hit only if the reference line puts it between `match.rMin_cm` (beam hole + 2 mm) and `match.rMax_cm`
+   (outer radius - 2 mm) and inside `match.xMargin_cm` of the half-plane boundary, while the toy makes a hit only where
+   the true line is inside the disk. With reference errors of about 2 mm against margins of 2 mm, the sign of the radial
+   error decides what survives near an edge, the selected sample is lopsided in the radial shift, and a common dZ is a
+   radial shift proportional to tan(theta). Two tests, same options as above (noise free, nothing injected, true-line
+   derivatives, seeds 51 to 110, diag / cov): with the reference-line cuts off (`match.rMin_cm=0`, `match.rMax_cm=1000`,
+   `match.xMargin_cm=1000`) the bias is +0.0067 +-0.0063 / +0.0068 +-0.0050 mm (1.1 and 1.4 sigma from zero), a paired
+   change of -0.0274 +-0.0010 / -0.0215 +-0.0008 from the default cuts; and with theta restricted to 14 to 24 degrees,
+   so that no track comes within 15 mm of an edge (Rmin 4.26 cm, Rmax 18.48 cm, vertex z within 5 cm), and the default
+   cuts, it is +0.0067 +-0.0070 / +0.0080 +-0.0064 mm. Both agree and neither is distinguishable from zero. For the
+   diagonal prior the budget on these seeds is +0.049 mm with reference-line derivatives and default cuts, minus 0.015
+   for the derivative line and 0.027 for the edge cuts, leaving +0.007 +-0.006 (cov: +0.041, -0.013, -0.022, +0.007
+   +-0.005); the two corrections were measured separately with the other left as it was, so their sum is not a
+   measurement of the combined case.
+
+   On data the same cuts use the DC reference line, so the same selection effect exists wherever tracks come within
+   about the reference error of an edge; its size on data was not measured. The usual remedy, deciding the acceptance on
+   the line fitted through the FMT hits (a second pass, as for the derivatives), is not implemented.
 
    **It is not the cuts or the down-weighting.** `config/toy.properties` switches on `pede.chisqcut 30 6` and
    `outlierdownweighting 3` (off by default in pede), and the matching uses `match.maxChi2ndf` 15, a 10 mm window and the
