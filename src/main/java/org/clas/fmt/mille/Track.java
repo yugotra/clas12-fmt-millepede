@@ -16,6 +16,11 @@ public class Track {
     public double chi2 = 0;
     public int ndf = 0;
     public boolean fmtRefit = false;   // true if reconstruction refitted this track with FMT clusters
+    /** TimeBasedTrkg::TBCovMat: covariance of (x, y, z, theta, phi, p) at the vertex, lab frame (cm, rad, GeV); null if absent. */
+    public double[][] cov6 = null;
+    /** Prior covariance of the local line parameters (x0, y0 [mm], tx, ty [mrad]) at zRef, derived from cov6; null if unavailable. */
+    public double[][] priorCov4 = null;
+    public boolean priorCovTried = false;
 
     /** State at each FMT layer: lab position (cm) and unit direction. */
     public static class State {

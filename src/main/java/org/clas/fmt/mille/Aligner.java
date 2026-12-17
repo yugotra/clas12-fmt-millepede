@@ -64,6 +64,51 @@ public class Aligner {
     /** measurements by torus polarity: 0 = negative, 1 = positive, 2 = field off */
     private final long[] nByTorus = new long[3];
 
+    // ---- optional covariance prior from TimeBasedTrkg::TBCovMat (track.prior = cov) ----
+    private final boolean priorCov;
+    private final double covScale, covFloorXY, covFloorSlope;
+    private Swimmer swimmer;
+    private long nCovUsed = 0, nCovMissing = 0, nCovBad = 0;
+    private final List<float[]> covStats = new ArrayList<>();   // sigma x0, sigma tx, corr, diag sigma x0, diag sigma tx (capped)
+
+    public void setSwimmer(Swimmer s) { this.swimmer = s; }
+
+    // calibration of the prior: r^2, meas sigma^2, d C d^T (cov prior as used) and d D d^T (diagonal prior) per matched hit
+    private final List<float[]> calib = new ArrayList<>();
+
+    /** Scale s such that median(r^2 / (sigma^2 + s q)) equals the median of chi2 with one degree of freedom. */
+    private static double calibratedScale(List<float[]> rows, int qCol) {
+        double lo = 1e-4, hi = 1e3;
+        for (int it = 0; it < 80; it++) {
+            double mid = Math.sqrt(lo * hi);
+            double[] v = new double[rows.size()];
+            for (int i = 0; i < v.length; i++) { float[] r = rows.get(i); v[i] = r[0] / (r[1] + mid * r[qCol]); }
+            java.util.Arrays.sort(v);
+            if (v[v.length / 2] > 0.4549) lo = mid; else hi = mid;
+        }
+        return Math.sqrt(lo * hi);
+    }
+
+    /** Prior covariance of (x0, y0, tx, ty) [mm, mrad] for this track, or null to use the diagonal prior. */
+    private double[][] priorCovOf(Track t) {
+        if (!priorCov || nLocal != 4) return null;
+        if (t.priorCovTried) return t.priorCov4;
+        t.priorCovTried = true;
+        if (swimmer == null || !swimmer.isReady() || t.cov6 == null) { nCovMissing++; return null; }
+        double[][] c = swimmer.lineCovariance(t, zRef);
+        if (c == null) { nCovBad++; return null; }
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) c[i][j] *= covScale;
+        c[0][0] += covFloorXY * covFloorXY; c[1][1] += covFloorXY * covFloorXY;
+        c[2][2] += covFloorSlope * covFloorSlope; c[3][3] += covFloorSlope * covFloorSlope;
+        if (Cov.cholesky(c) == null) { nCovBad++; return null; }
+        t.priorCov4 = c;
+        nCovUsed++;
+        if (covStats.size() < 200000)
+            covStats.add(new float[]{(float) Math.sqrt(c[0][0]), (float) Math.sqrt(c[2][2]), (float) (c[0][2] / Math.sqrt(c[0][0] * c[2][2])),
+                    (float) sigmaPos(t.p), (float) sigmaSlope(t.p)});
+        return c;
+    }
+
     private static class Meas {
         int layer; double resid, sigma; double[] dg, dl; Cluster clu; double lx, ly; Point3D g; double pull; double d2 = -1;
     }
@@ -81,6 +126,10 @@ public class Aligner {
         this.sigXYms = cfg.getD("track.sigmaXY_msGeV_mm", 2.0);
         this.sigSlope = cfg.getD("track.sigmaSlope_mrad", 1.0);
         this.sigSlopeMs = cfg.getD("track.sigmaSlope_msGeV_mrad", 1.0);
+        this.priorCov = cfg.get("track.prior", "diag").equalsIgnoreCase("cov");
+        this.covScale = cfg.getD("track.cov.scale", 1.0);
+        this.covFloorXY = cfg.getD("track.cov.floorXY_mm", 0.0);
+        this.covFloorSlope = cfg.getD("track.cov.floorSlope_mrad", 0.0);
         this.pMin = cfg.getD("track.pMin_GeV", 1.0);
         this.pMax = cfg.getD("track.pMax_GeV", 100.0);
         this.chi2ndfMax = cfg.getD("track.chi2ndfMax", 1e9);
@@ -212,8 +261,10 @@ public class Aligner {
         return s;
     }
 
-    private double fitChi2(List<Meas> ms, double p, double[] pull) {
-        LocalFit f = new LocalFit(nLocal, priorSigmas(p));
+    private double fitChi2(List<Meas> ms, Track t, double[] pull) {
+        double p = t.p;
+        double[][] pc = priorCovOf(t);
+        LocalFit f = pc != null ? new LocalFit(nLocal, pc) : new LocalFit(nLocal, priorSigmas(p));
         for (Meas m : ms) f.add(m.resid, m.dl, nLocal == 0 ? Math.hypot(m.sigma, sigmaPos(p)) : m.sigma);
         double chi2 = f.solve();
         if (pull != null) {
@@ -307,20 +358,31 @@ public class Aligner {
                 int rem = c;
                 List<Meas> combo = new ArrayList<>(cand.size());
                 for (int i = 0; i < cand.size(); i++) { idx[i] = rem % cand.get(i).size(); rem /= cand.get(i).size(); combo.add(cand.get(i).get(idx[i])); }
-                double chi2 = fitChi2(combo, t.p, null);
+                double chi2 = fitChi2(combo, t, null);
                 if (chi2 < bestChi2) { secondChi2 = bestChi2; bestChi2 = chi2; best = combo; }
                 else if (chi2 < secondChi2) secondChi2 = chi2;
             }
             if (best == null) continue;
             if (bestFit && nComb > 1 && (secondChi2 - bestChi2) < ambigDeltaChi2) { nAmbigTrack++; for (Meas m : best) nAmbig[m.layer]++; continue; }
             double[] pulls = new double[best.size()];
-            double chi2 = fitChi2(best, t.p, pulls);
+            double chi2 = fitChi2(best, t, pulls);
             int ndf = Math.max(1, best.size());
             int hb = (int) (chi2 / ndf * 4); if (hb >= 0 && hb < 200) hChi2[hb]++;
             if (chi2 / ndf > maxChi2ndf) { nChi2Cut++; continue; }
             for (int i = 0; i < best.size(); i++) { best.get(i).pull = pulls[i]; nMatch[best.get(i).layer]++; }
             // ---- write the Millepede record ----
             double sPos = sigmaPos(t.p), sSlp = sigmaSlope(t.p);
+            double[][] pcCal = priorCovOf(t);
+            if (nLocal == 4 && pcCal != null && calib.size() < 400000) {
+                for (Meas m : best) {
+                    double q = 0, qd = 0;
+                    for (int a = 0; a < 4; a++) {
+                        qd += m.dl[a] * m.dl[a] * (a < 2 ? sPos * sPos : sSlp * sSlp);
+                        for (int b = 0; b < 4; b++) q += m.dl[a] * pcCal[a][b] * m.dl[b];
+                    }
+                    calib.add(new float[]{(float) (m.resid * m.resid), (float) (m.sigma * m.sigma), (float) q, (float) qd});
+                }
+            }
             for (Meas m : best) {
                 Track.State s = t.states.get(m.layer);
                 TrackLine line = TrackLine.fromPointDir(zRef, s.x, s.y, s.z, s.cx, s.cy, s.cz);
@@ -363,7 +425,16 @@ public class Aligner {
                 }
             }
             // priors on the local parameters: the reference track is a measurement of them
-            for (int i = 0; i < nLocal; i++) {
+            double[][] pc = priorCovOf(t);
+            if (pc != null) {
+                // whitened prior: a^T C^-1 a = |L^-1 a|^2, one unit-sigma zero measurement per row of L^-1
+                double[][] li = Cov.invertLower(Cov.cholesky(pc));
+                for (int i = 0; i < nLocal; i++) {
+                    float[] dl = new float[nLocal];
+                    for (int j = 0; j < nLocal; j++) dl[j] = (float) li[i][j];
+                    mille.mille(dl, new float[0], new int[0], 0f, 1f);
+                }
+            } else for (int i = 0; i < nLocal; i++) {
                 float[] dl = new float[nLocal]; dl[i] = 1f;
                 mille.mille(dl, new float[0], new int[0], 0f, (float) (i < 2 ? sPos : sSlp));
             }
@@ -402,6 +473,23 @@ public class Aligner {
             }
         } else if (nByTorus[2] > 0) {
             sb.append(String.format(Locale.US, "measurements taken with the torus off: %d%n", nByTorus[2]));
+        }
+        if (priorCov) {
+            sb.append(String.format(Locale.US, "TBCovMat prior: used for %d tracks, no covariance %d, failed or not positive definite %d (scale %.2f, floors %.2f mm %.2f mrad)%n",
+                    nCovUsed, nCovMissing, nCovBad, covScale, covFloorXY, covFloorSlope));
+            if (!covStats.isEmpty()) {
+                int n = covStats.size();
+                float[][] col = new float[5][n];
+                for (int i = 0; i < n; i++) for (int k = 0; k < 5; k++) col[k][i] = covStats.get(i)[k];
+                for (float[] c : col) java.util.Arrays.sort(c);
+                if (calib.size() > 100) {
+                    sb.append(String.format(Locale.US, "  prior calibration on %d matched hits (median of r^2/variance = 0.455 for a calibrated prior): "
+                            + "multiply the covariance by %.2f (track.cov.scale -> %.3f); the diagonal prior would need a factor %.2f%n",
+                            calib.size(), calibratedScale(calib, 2), covScale * calibratedScale(calib, 2), calibratedScale(calib, 3)));
+                }
+                sb.append(String.format(Locale.US, "  median sigma(x0) %.2f mm (diag prior %.2f), sigma(tx) %.2f mrad (diag prior %.2f), corr(x0,tx) %+.2f [16%%,84%%: %+.2f, %+.2f]%n",
+                        col[0][n / 2], col[3][n / 2], col[1][n / 2], col[4][n / 2], col[2][n / 2], col[2][(int) (0.16 * n)], col[2][(int) (0.84 * n)]));
+            }
         }
         String[] cutNames = {"p", "ndf", "chi2", "vz", "theta", "charge", "pid", "sector", "fmtRefit"};
         StringBuilder cuts = new StringBuilder("tracks rejected by cut:");

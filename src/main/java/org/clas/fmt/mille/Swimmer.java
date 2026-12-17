@@ -46,6 +46,41 @@ public class Swimmer {
 
     public boolean isReady() { return ready; }
 
+    private double[] swimToZ(double x, double y, double z, double th, double ph, double p, int q, double zPlane) {
+        double st = Math.sin(th);
+        swim.SetSwimParameters(x, y, z, p * st * Math.cos(ph), p * st * Math.sin(ph), p * Math.cos(th), q);
+        double[] r = swim.SwimToPlaneBoundary(zPlane, new Vector3D(0, 0, 1), 1);
+        if (r == null || r[5] == 0) return null;
+        // (x, y) in mm and slopes (px/pz, py/pz) in mrad at the plane z = zPlane
+        return new double[]{r[0] * 10., r[1] * 10., r[3] / r[5] * 1000., r[4] / r[5] * 1000.};
+    }
+
+    /**
+     * Covariance of the line parameters (x0, y0 [mm], tx, ty [mrad]) at the plane z = zRef implied by the
+     * vertex covariance of the track (TBCovMat, cov6 = x, y, z, theta, phi, p in cm, rad, GeV). The state is
+     * transported with the coatjava swimmer by central differences of the five free vertex parameters
+     * (x, y, theta, phi, p; the vertex z row of the bank is zero). Returns null if any swim fails.
+     */
+    public double[][] lineCovariance(Track t, double zRef) {
+        if (!ready || t.cov6 == null || t.p <= 0) return null;
+        double th = Math.acos(t.pz / t.p), ph = Math.atan2(t.py, t.px);
+        double[] v = {t.vx, t.vy, th, ph, t.p};
+        double[] h = {0.05, 0.05, 2e-3, 2e-3, 0.01 * t.p};
+        double[][] jac = new double[4][5];
+        for (int k = 0; k < 5; k++) {
+            double[] up = v.clone(), dn = v.clone();
+            up[k] += h[k]; dn[k] -= h[k];
+            double[] a = swimToZ(up[0], up[1], t.vz, up[2], up[3], up[4], t.q, zRef);
+            double[] b = swimToZ(dn[0], dn[1], t.vz, dn[2], dn[3], dn[4], t.q, zRef);
+            if (a == null || b == null) return null;
+            for (int i = 0; i < 4; i++) jac[i][k] = (a[i] - b[i]) / (2 * h[k]);
+        }
+        int[] idx = {0, 1, 3, 4, 5};
+        double[][] c5 = new double[5][5];
+        for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) c5[i][j] = t.cov6[idx[i]][idx[j]];
+        return Cov.mul(Cov.mul(jac, c5), Cov.transpose(jac));
+    }
+
     /** Swim from the track vertex to every active layer plane and store the states. */
     public void fillStates(Track t) {
         if (!ready) throw new IllegalStateException("swimmer not initialised");

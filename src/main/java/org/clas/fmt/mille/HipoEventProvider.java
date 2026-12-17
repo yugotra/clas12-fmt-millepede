@@ -30,7 +30,7 @@ public class HipoEventProvider implements EventProvider {
     private int fileIdx = -1;
     private HipoReader reader;
     private Event event = new Event();
-    private Bank bRun, bPart, bRTrack, bRTraj, bTB, bTBTraj, bClu, bFTrk;
+    private Bank bRun, bPart, bRTrack, bRTraj, bTB, bTBTraj, bClu, bFTrk, bCov;
     private final String source;
     private String activeSource;
     private final Swimmer swimmer;
@@ -80,6 +80,7 @@ public class HipoEventProvider implements EventProvider {
         bTBTraj = bank(sf, "TimeBasedTrkg::Trajectory");
         bClu    = bank(sf, "FMT::Clusters");
         bFTrk   = bank(sf, "FMT::Tracks");
+        bCov    = bank(sf, "TimeBasedTrkg::TBCovMat");
         if (bClu == null) throw new RuntimeException("FMT::Clusters schema missing in " + files.get(fileIdx));
         String s = source;
         if (s.equals("auto")) s = (bTB != null && bTBTraj != null) ? "tb" : "rec";
@@ -175,6 +176,16 @@ public class HipoEventProvider implements EventProvider {
             t.fmtRefit = refit.contains(i);
             byId.put(t.id, t);
             tracks.add(t);
+        }
+        if (bCov != null) {
+            event.read(bCov);
+            for (int i = 0; i < bCov.getRows(); i++) {
+                Track t = byId.get((int) bCov.getShort("id", i));
+                if (t == null) continue;
+                double[][] c = new double[6][6];
+                for (int r = 0; r < 6; r++) for (int k = 0; k < 6; k++) c[r][k] = bCov.getFloat("C" + (r + 1) + (k + 1), i);
+                t.cov6 = c;
+            }
         }
         if (swim) {
             if (swimmer.isReady()) for (Track t : tracks) swimmer.fillStates(t);

@@ -22,6 +22,16 @@ public class LocalFit {
         for (int j = 0; j < n; j++) A[j][j] = 1.0 / (priorSigma[j] * priorSigma[j]);
     }
 
+    /** Full-covariance prior: q ~ N(0, priorCov), so A starts as the inverse covariance. */
+    public LocalFit(int n, double[][] priorCov) {
+        this.n = n;
+        A = new double[n][n];
+        b = new double[n];
+        double[][] inv = Cov.invertSpd(priorCov);
+        if (inv == null) throw new IllegalArgumentException("prior covariance is not positive definite");
+        for (int i = 0; i < n; i++) System.arraycopy(inv[i], 0, A[i], 0, n);
+    }
+
     public void add(double r, double[] d, double sigma) {
         double w = 1.0 / (sigma * sigma);
         for (int i = 0; i < n; i++) {

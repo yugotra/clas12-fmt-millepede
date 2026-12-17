@@ -89,7 +89,7 @@ public class Main {
         // ---- sources ----
         String source = cfg.get("track.source", "auto");
         Swimmer swimmer = null;
-        if (source.equals("swim")) {
+        if (source.equals("swim") || cfg.get("track.prior", "diag").equalsIgnoreCase("cov")) {
             swimmer = new Swimmer(geom, layers,
                     cfg.get("swim.torusMap", "Symm_torus_r2501_phi16_z251_24Apr2018.dat"),
                     cfg.get("swim.solenoidMap", "Symm_solenoid_r601_phi1_z1201_13June2018.dat"),
@@ -106,6 +106,7 @@ public class Main {
         MilleWriter mille = new MilleWriter(milleFile, textRecords > 0 ? outPrefix + "_mille_dump.txt" : null, textRecords);
         boolean writeCsv = cfg.getB("csv.write", true);
         Aligner aligner = new Aligner(cfg, geom, layers, mille, writeCsv ? outPrefix + "_residuals.csv" : null);
+        aligner.setSwimmer(swimmer);
         aligner.writeLabels(outPrefix + "_labels.txt", align);
 
         System.out.println("[fmt-mille] effective configuration:");
@@ -120,7 +121,7 @@ public class Main {
                 swimmer.init(sol, tor);
                 swimInit = true;
                 // states of this first event were not filled: fill them now
-                for (Track t : ev.tracks()) swimmer.fillStates(t);
+                if (source.equals("swim")) for (Track t : ev.tracks()) swimmer.fillStates(t);
             }
             aligner.processEvent(ev);
             if (report > 0 && ev.eventsRead() % report == 0) {
