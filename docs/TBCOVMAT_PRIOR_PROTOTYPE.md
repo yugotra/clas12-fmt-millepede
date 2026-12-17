@@ -131,6 +131,12 @@ What it shows:
 1. **With zero-mean correlated errors every prior is nearly unbiased.** The residual dZ bias is +0.03 to +0.07 mm,
    about 3 to 7 standard errors of the 20-seed mean but only 2 to 5 % of the 1.5 mm shift. The diagonal prior's bias
    grows with its size (+0.036 to +0.056 mm over a factor 8); the covariance prior's is flat (+0.031 to +0.034 mm).
+   Cause of this bias (20 seeds, diag x1 / cov x1, exact claim): it does not come from the strip quantisation
+   (+0.040 / +0.031 mm without it), the noise clusters (+0.052 / +0.037), or the 95 % efficiency (+0.036 / +0.032), and
+   it persists with all three removed (+0.032 / +0.032 mm, +-0.013 / +-0.009 on the mean). It is not unconverged
+   iterations either: the result is identical after 2, 4, 8 and 12 iterations. It stays at 2 to 5 % of the injected
+   shift, 15 times smaller than the 0.5 to 0.7 mm shifts between the priors on data. Still untested: zero true dX, dY and
+   rotZ (a rotation-z coupling in the weak mode), the matching window, and a sample of millions of events.
 2. **The covariance prior has a smaller scatter** (0.038 to 0.047 mm against 0.044 to 0.068 mm for the diagonal prior)
    and its scatter does not depend on its scale for scale >= 0.19. That reproduces the qualitative behaviour on data
    (z insensitive to prior size under the covariance prior).

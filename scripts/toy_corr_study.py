@@ -65,10 +65,10 @@ def parse_run(work, niter):
 
 
 def one(args):
-    root, scen, prior, seed, nev, niter = args
+    root, scen, prior, seed, nev, niter, extra = args
     work = os.path.join(root, '%s__%s__s%d' % (scen.replace(' ', '_'), prior.replace(' ', '_'), seed))
     cmd = [os.path.join(HERE, 'run_alignment.sh'), '-c', os.path.join(REPO, 'config/toy.properties'), '-w', work, '-n', str(niter)]
-    for o in BASE + SCENARIOS[scen] + PRIORS[prior] + ['--toy.seed=%d' % seed]:
+    for o in BASE + SCENARIOS[scen] + PRIORS[prior] + extra + ['--toy.seed=%d' % seed]:
         cmd += ['-x', o]
     cmd.append('toy:%d' % nev)
     if not os.path.exists(os.path.join(work, 'it%d_align_out.txt' % niter)):
@@ -83,10 +83,14 @@ def main():
     ap.add_argument('-w', required=True); ap.add_argument('-s', type=int, default=12); ap.add_argument('-e', type=int, default=20000)
     ap.add_argument('-n', type=int, default=4); ap.add_argument('-j', type=int, default=6)
     ap.add_argument('--scenarios', default='exact,wide,wide+0.5,wide-0.5'); ap.add_argument('--out', default=None)
+    ap.add_argument('--priors', default=None, help='comma-separated subset of the prior labels, e.g. "diag x1,cov x1"')
+    ap.add_argument('--extra', default='', help='extra fmt-mille options appended to every run, comma-separated, e.g. --toy.noiseClusters=0,--toy.quantizeStrips=false')
     a = ap.parse_args()
     os.makedirs(a.w, exist_ok=True)
     scens = a.scenarios.split(',')
-    jobs = [(a.w, sc, pr, sd, a.e, a.n) for sc in scens for pr in PRIORS for sd in range(1, a.s + 1)]
+    extra = [x for x in a.extra.split(',') if x]
+    priors = [x for x in a.priors.split(',')] if a.priors else list(PRIORS)
+    jobs = [(a.w, sc, pr, sd, a.e, a.n, extra) for sc in scens for pr in priors for sd in range(1, a.s + 1)]
     res = {}
     with cf.ThreadPoolExecutor(a.j) as ex:
         for scen, prior, seed, r, err in ex.map(one, jobs):
@@ -98,7 +102,7 @@ def main():
     for scen in scens:
         print('\n== scenario %s (%d seeds x %d events) ==' % (scen, a.s, a.e))
         print('%-10s %s' % ('prior', '  '.join('%-27s' % ('%s bias+-sd [pede err]' % c) for c, _ in cols)))
-        for prior in PRIORS:
+        for prior in priors:
             rs = res.get(scen, {}).get(prior, [])
             if not rs: continue
             cells = []
