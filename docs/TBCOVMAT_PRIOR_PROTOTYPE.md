@@ -158,10 +158,10 @@ same correlation for every track, and a bias that is the same for every track. I
 
 ## FMT-refit vertex comparison (held-out events)
 
-Tables were fitted on the first 10,000 events of each control file (, 8 iterations, windows 12,10,8,6,5,4,4,4,
+Tables were fitted on the first 10,000 events of each control file (`-b 10000`, 8 iterations, windows 12,10,8,6,5,4,4,4,
 sector nuisance off, matching with the diagonal prior): diag; cov x1; cov x0.19. Every table was then used in
- (events 10,001 to 20,113, never seen by the fits) with the pinned July-2026
-CCDB, the historical symmetric maps and no field shifts, and compared with  on the electrons
+`fmt_refit_vertex.groovy -skip 10000` (events 10,001 to 20,113, never seen by the fits) with the pinned July-2026
+CCDB, the historical symmetric maps and no field shifts, and compared with `scripts/vertex_paired.py` on the electrons
 (common sample: refit present with |vz_fmt - vz_dc| < 5 cm in the compared sets, not CCDB). Three numbers per table:
 the median of vz_fmt - vz_dc (the offset of the whole distribution; the only one that sees a z shift of the alignment),
 the 68 % half-width of vz_fmt - vz_dc (shift-blind; contains the DC vertex error) and the median FMT-refit chi2 (no
