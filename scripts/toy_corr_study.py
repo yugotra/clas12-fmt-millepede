@@ -67,12 +67,23 @@ def parse_run(work, niter):
     return out
 
 
+ENV_TAG = ''
+
+
+def env_tag():
+    """hash of the files that define a run besides its options: the toy config and the built jar (any rebuild changes it)"""
+    h = hashlib.sha1()
+    for f in (os.path.join(REPO, 'config/toy.properties'), os.path.join(REPO, 'target/fmt-mille.jar')):
+        h.update(open(f, 'rb').read() if os.path.exists(f) else b'missing')
+    return h.hexdigest()
+
+
 def one(args):
     root, scen, prior, seed, nev, niter, extra, tr = args
     opts = BASE + truth_opts(tr) + SCENARIOS[scen] + PRIORS[prior] + extra + ['--toy.seed=%d' % seed]
     # the directory name carries a hash of everything that defines the run, so that a changed --truth, --extra, event
     # count or iteration count never picks up the fits of an earlier call in the same -w
-    tag = hashlib.sha1('\0'.join(opts + [str(nev), str(niter)]).encode()).hexdigest()[:8]
+    tag = hashlib.sha1(('\0'.join(opts + [str(nev), str(niter)]) + ENV_TAG).encode()).hexdigest()[:8]
     work = os.path.join(root, '%s__%s__s%d__%s' % (scen.replace(' ', '_'), prior.replace(' ', '_'), seed, tag))
     cmd = [os.path.join(HERE, 'run_alignment.sh'), '-c', os.path.join(REPO, 'config/toy.properties'), '-w', work, '-n', str(niter)]
     for o in opts:
@@ -96,6 +107,8 @@ def main():
     ap.add_argument('--seed0', type=int, default=1, help='first toy seed; seeds are seed0 .. seed0+s-1')
     a = ap.parse_args()
     tr = tuple(float(x) for x in a.truth.split(','))
+    global ENV_TAG
+    ENV_TAG = env_tag()   # once per call, so a rebuild during a run does not split it
     assert len(tr) == 6, '--truth needs six numbers'
     os.makedirs(a.w, exist_ok=True)
     scens = a.scenarios.split(',')
