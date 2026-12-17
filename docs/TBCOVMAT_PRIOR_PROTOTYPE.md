@@ -156,6 +156,64 @@ What it shows:
 Caveats: the toy has one noise cluster per layer, Gaussian strips, independent x and y errors, an error model with the
 same correlation for every track, and a bias that is the same for every track. It tests the estimator, not the DC.
 
+## FMT-refit vertex comparison (held-out events)
+
+Tables were fitted on the first 10,000 events of each control file (`-b 10000`, 8 iterations, windows 12,10,8,6,5,4,4,4,
+sector nuisance off, matching with the diagonal prior): diag; cov x1; cov x0.19. Every table was then used in
+`fmt_refit_vertex.groovy -skip 10000` (events 10,001 to 20,113, never seen by the fits) with the pinned July-2026
+CCDB, the historical symmetric maps and no field shifts, and compared with `scripts/vertex_paired.py`. The sample is
+the electrons with a refit in every set (|vz_fmt - vz_dc| < 5 cm): 1,205 (torus -) and 2,919 (torus +) for the
+same-polarity comparison. The number is the 68 % half-width of vz_fmt - vz_dc in cm (it contains the DC vertex error);
+the quoted error is the paired bootstrap spread (300 resamples) of the difference to diag.
+
+| events | table | half-width [cm] | vs diag [cm] |
+|---|---|---|---|
+| torus - | CCDB | 0.972 | +0.447 +- 0.027 |
+| torus - | starting table | 0.629 | +0.114 +- 0.017 |
+| torus - | diag (trained -) | 0.520 | |
+| torus - | cov x1 | 0.496 | -0.019 +- 0.012 |
+| torus - | cov x0.19 | 0.501 | -0.013 +- 0.011 |
+| torus + | CCDB | 1.201 | +0.303 +- 0.023 |
+| torus + | starting table | 0.937 | +0.035 +- 0.014 |
+| torus + | diag (trained +) | 0.896 | |
+| torus + | cov x1 | 0.896 | -0.005 +- 0.010 |
+| torus + | cov x0.19 | 0.876 | -0.017 +- 0.011 |
+
+Transfer (the table trained on one polarity applied to the other; reference = diag trained on the other polarity,
+3,111 and 1,257 common electrons):
+
+| events | table | half-width [cm] | vs diag [cm] |
+|---|---|---|---|
+| torus + | starting table | 0.956 | +0.011 +- 0.015 |
+| torus + | diag trained -  | 0.948 | |
+| torus + | cov x1 trained - | 0.943 | -0.003 +- 0.009 |
+| torus + | cov x0.19 trained - | 0.952 | +0.001 +- 0.010 |
+| torus + | diag / cov x1 / cov x0.19 trained + (same polarity) | 0.904 / 0.897 / 0.898 | -0.043 / -0.047 / -0.051 (+-0.012 to 0.014) |
+| torus - | starting table | 0.648 | +0.041 +- 0.016 |
+| torus - | diag trained + | 0.615 | |
+| torus - | cov x1 trained + | 0.579 | -0.032 +- 0.012 |
+| torus - | cov x0.19 trained + | 0.577 | -0.034 +- 0.011 |
+| torus - | diag / cov x1 / cov x0.19 trained - (same polarity) | 0.528 / 0.507 / 0.513 | -0.084 / -0.103 / -0.099 (+-0.016) |
+
+What it shows:
+
+1. **The comparison has power against large differences.** The CCDB table is 0.3 to 0.45 cm wider than the fitted
+   tables, and the starting table is 0.04 to 0.11 cm wider than the diag-trained one, in the same polarity.
+2. **The covariance prior is not distinguishable from the diagonal prior.** In four same-polarity comparisons the
+   cov tables are narrower by 0.005 to 0.019 cm (0.5 to 4 %, each within 0.4 to 1.6 sigma). In the transfer from
+   torus - to torus + (the check the project uses) they are equal to diag within 0.003 cm, and none of the three
+   tables beats the starting table there. In the reverse transfer the cov tables are 0.03 cm (5 %) narrower than
+   diag, about 3 sigma for each of two highly correlated comparisons. Seven of eight comparisons point to the
+   covariance prior being the same or narrower, but only one is significant, and eight were looked at.
+3. **The polarity-dependent part dominates.** A table trained on the other polarity gains nothing (torus + events) or
+   little (torus - events) over the starting table, while the same-polarity table gains 0.04 to 0.1 cm. That is the
+   polarity dependence of the z constants again, and the covariance prior does not reduce it.
+4. **What it cannot say.** The metric is consistency of the FMT refit with the DC vertex, not absolute geometry, and
+   the DC vertex error is in the width. The wall-edge fit in `vertex_compare.py` was also run (edges -7.4/-2.55 and
+   -8.6/-3.3 cm); its Gaussian widths have bootstrap errors of 0.07 to 0.3 cm, larger than any difference between the
+   tables (all paired differences to diag within 1.1 sigma), and move by tenths of a cm with the starting window, so
+   it is not used here. The test uses 20 k events per polarity; full-statistics files would tighten all errors.
+
 ## What it does not show
 
 * Which set of constants is closer to the truth. Item 3 says the prior matters; nothing here says which is right.
@@ -170,8 +228,8 @@ same correlation for every track, and a bias that is the same for every track. I
 ## What would settle it
 
 1. ~~A toy with correlated (x0, tx) track errors~~ done, see "Correlated-error toy" above.
-2. The FMT-refit vertex comparison (`fmt_refit_vertex.groovy`, `vertex_compare.py`) with tables fitted using each prior,
-   on events not used for the fit.
+2. ~~The FMT-refit vertex comparison~~ done on 20 k events per polarity, see the section above; it does not separate the
+   priors. Repeat on full-statistics files.
 3. Full-statistics samples of both polarities, with the sector nuisance terms on and off.
 4. A floor for the unmodelled DC systematics, fitted instead of folded into one scale.
 
