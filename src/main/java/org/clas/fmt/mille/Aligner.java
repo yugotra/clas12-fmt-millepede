@@ -59,7 +59,7 @@ public class Aligner {
     private final long[] nAttempt, nNoState, nOutAcc, nNoCand, nAmbig, nMatch;
     // predicted hits by signed distance [mm, + inside] to the nearer radial acceptance edge (rMin, rMax), before the cut
     private static final double[] EDGE_BINS = {-8, -4, -2, 0, 2, 4, 8};
-    private long[][] edgeHist;
+    private long[][][] edgeHist;   // [0 = inner edge rMin, 1 = outer edge rMax][layer][bin]; each hit counts at the nearer edge
     private final int NB = 1000; private final double HMAX = 25.0; // residual histograms in mm
     private final long[][] hist;
     private final double[] sumR, sumR2; private final long[] nR;
@@ -345,10 +345,11 @@ public class Aligner {
                     }
                 }
                 {
-                    if (edgeHist == null) edgeHist = new long[nOutAcc.length][EDGE_BINS.length + 1];
-                    double dEdge = Math.min(r - rMin, rMax - r) * 10.;
+                    if (edgeHist == null) edgeHist = new long[2][nOutAcc.length][EDGE_BINS.length + 1];
+                    double dIn = (r - rMin) * 10., dOut = (rMax - r) * 10.;
+                    double dEdge = Math.min(dIn, dOut);
                     int bi = 0; while (bi < EDGE_BINS.length && dEdge >= EDGE_BINS[bi]) bi++;
-                    edgeHist[L][bi]++;
+                    edgeHist[dIn <= dOut ? 0 : 1][L][bi]++;
                 }
                 if (r < rMin || r > rMax) { nOutAcc[L]++; continue; }
                 List<Meas> cl = new ArrayList<>();
@@ -553,13 +554,15 @@ public class Aligner {
                     "WARNING: layer %d has no significant track-correlated peak (purity %.2f): dead/out-of-time layer or misaligned beyond the window; consider excluding it%n", L, purity));
         }
         if (edgeHist != null) {
-            sb.append("predicted hits by distance to the nearer radial acceptance edge (mm, + inside; rMin ")
-              .append(String.format(Locale.US, "%.2f cm, rMax %.2f cm), per layer, before the cut:%n", rMin, rMax));
-            sb.append("  layer     <-8   -8..-4   -4..-2    -2..0     0..2     2..4     4..8      >8\n");
-            for (int L : layers) {
-                sb.append(String.format(Locale.US, "  %5d", L));
-                for (long c : edgeHist[L]) sb.append(String.format(Locale.US, " %8d", c));
-                sb.append('\n');
+            sb.append(String.format(Locale.US, "predicted hits by distance to the nearer radial acceptance edge (mm, + inside; rMin %.2f cm, rMax %.2f cm), before the cut:%n", rMin, rMax));
+            for (int e = 0; e < 2; e++) {
+                sb.append(e == 0 ? "  inner edge (rMin)\n" : "  outer edge (rMax)\n");
+                sb.append("  layer     <-8   -8..-4   -4..-2    -2..0     0..2     2..4     4..8      >8\n");
+                for (int L : layers) {
+                    sb.append(String.format(Locale.US, "  %5d", L));
+                    for (long c : edgeHist[e][L]) sb.append(String.format(Locale.US, " %8d", c));
+                    sb.append('\n');
+                }
             }
         }
         sb.append(warn);

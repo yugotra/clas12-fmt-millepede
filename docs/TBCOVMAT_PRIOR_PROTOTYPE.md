@@ -211,14 +211,33 @@ What it shows:
 
    So in the data a larger share of tracks sits within the reference error of an edge than in the toy, and about three
    times larger for torus +. The calibrated reference error on data is about 2 mm in the local coordinate (median
-   sigma(x0) 4.75 mm times the square root of the calibration hint 0.18), the same as the toy's 2.1 mm. If the dZ shift
-   from the edge cuts were simply proportional to the share within 4 mm (toy: 0.02 to 0.03 mm at 8.2 %), it would be
-   about 0.03 to 0.04 mm for torus - and 0.07 to 0.09 mm for torus +, with a sign that depends on how the tracks are
-   distributed between the inner and the outer edge and was not determined. That is a scaling argument, not a
-   measurement: the data kinematics differ from the toy's uniform theta from 7 to 32 degrees, the effect of the edges
-   on dZ was not measured on data, and the polarity difference it would imply (about 0.05 mm of the 6.4 mm gap, 10 % of
-   the 0.5 to 0.7 mm shifts between the priors) is small but not zero. The usual remedy, deciding the acceptance on the
-   line fitted through the FMT hits (a second pass, as for the derivatives), is not implemented.
+   sigma(x0) 4.75 mm times the square root of the calibration hint 0.18), the same as the toy's 2.1 mm.
+
+   **Inner and outer edge, and the sign on data.** The summary now splits the counts by the edge a hit is nearer to.
+   Within 4 mm of the inner edge (rMin): 11.8 % (torus -), 26.8 % (torus +), 5.4 % (toy); within 4 mm of the outer edge
+   (rMax): 0.23 %, 0.22 %, 2.8 %. In the data the effect is the inner edge: the tracks sit at small radius, and almost none
+   reaches the outer edge, which the toy does through its theta up to 32 degrees. In the toy the two cuts push dZ in
+   opposite directions (noise free, nothing injected, true-line derivatives, seeds 51 to 110, paired changes when one cut
+   is switched off, diag / cov): without the inner cut the bias rises by +0.0313 +-0.0008 / +0.0264 +-0.0003 mm, so the
+   inner cut pulls dZ down by that much; without the outer cut it falls by 0.0596 +-0.0010 / 0.0475 +-0.0008 mm, so the outer
+   cut pulls dZ up. The two add up to the +0.027 / +0.022 mm of the all-cuts-off test (+0.028 / +0.021 from the sum). The
+   outer edge is 3.7 times more effective per track (+2.1 against -0.58 micrometres per percent of tracks within 4 mm,
+   diag), as expected for its larger lever arm (the dZ response goes with tan(theta), and the outer edge is at the larger
+   radius). The sign is consistent with the picture that the kept sample near an edge has reference errors biased
+   towards the inside: true hits are then displaced outward near the outer edge and inward near the inner edge.
+
+   Scaling the toy per-percent effects to the data shares, and correcting the lever arm by the ratio of the mean
+   r squared of the matched hits (132.6 cm^2 in the toy, 60.8 torus -, 51.0 torus +; factor 2.2 and 2.6), gives a dZ
+   bias from the edge cuts of about -0.06 to -0.14 mm for torus - and -0.15 to -0.39 mm for torus + (diag; cov
+   -0.05 to -0.12 and -0.13 to -0.33), in each pair without and with the lever-arm correction. The sign is negative in
+   both polarities because the data are inner-edge dominated, and larger for torus +. The polarity gap dZ1(torus -) -
+   dZ1(torus +) of 6.4 to 6.6 mm would be overstated by about 0.09 to 0.25 mm (1.4 to 4 %), and the difference between
+   diag and cov in this effect is 0.02 mm (torus -) to 0.06 mm (torus +), the same sign as the observed cov - diag shifts of
+   +0.53 and +0.71 mm and 4 to 9 % of them. This is a scaling argument and not a measurement on data: it takes the
+   toy's response per percent of tracks near an edge, a reference error of about 2 mm and a rigid stack, and the effect
+   grows faster than linearly with the reference error (sigma to the power 1.5 to 1.7), so a data reference error 20 %
+   larger would give about 30 % more. The usual remedy, deciding the acceptance on the line fitted through the FMT hits
+   (a second pass, as for the derivatives), is not implemented.
 
    **It is not the cuts or the down-weighting.** `config/toy.properties` switches on `pede.chisqcut 30 6` and
    `outlierdownweighting 3` (off by default in pede), and the matching uses `match.maxChi2ndf` 15, a 10 mm window and the
