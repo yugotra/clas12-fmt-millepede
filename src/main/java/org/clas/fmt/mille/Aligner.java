@@ -41,6 +41,11 @@ public class Aligner {
     /** select a slice of a run by event number, to look for time dependence within it */
     private final long evtNumberMin, evtNumberMax;
     private final double window, ambigGap, rMin, rMax, xMargin;
+    /** Two-pass mode: the match uses a widened acceptance; acceptance and derivatives are then decided on the line fitted through the FMT hits. */
+    private final boolean secondPass;
+    private final double pass1Relax;
+    private final long[] nPass2Drop;
+    private long nPass2Track = 0;
     private final boolean unique, bestFit;
     private final int maxCand; private final double maxChi2ndf, ambigDeltaChi2;
     private final int minLayers;
@@ -94,6 +99,22 @@ public class Aligner {
         return Math.sqrt(lo * hi);
     }
 
+    /** Solution of the local fit (corrections to the reference line: x0, y0 [mm], tx, ty [mrad]) with the prior used in the record. */
+    private double[] localSolution(List<Meas> ms, Track t) {
+        double[][] pc = priorCovOf(t);
+        LocalFit f = pc != null ? new LocalFit(nLocal, pc) : new LocalFit(nLocal, priorSigmas(t.p));
+        for (Meas m : ms) f.add(m.resid, m.dl, m.sigma);
+        f.solve();
+        return f.q;
+    }
+
+    /** The reference line corrected by the local parameters a (x0, y0 [mm], tx, ty [mrad]). */
+    private static TrackLine fitLine(TrackLine ref, double[] a) {
+        TrackLine l = ref.copy();
+        l.xr += a[0] / 10.; l.yr += a[1] / 10.; l.sx += a[2] * 1e-3; l.sy += a[3] * 1e-3;
+        return l;
+    }
+
     /** The line at which derivatives are evaluated: the reference line, or (toy experiments) the track's derivStates. */
     private TrackLine derivLine(Track t, int L, TrackLine ref, int sec, double qp) {
         if (t.derivStates == null) return ref;
@@ -131,7 +152,7 @@ public class Aligner {
     }
 
     private static class Meas {
-        int layer; double resid, sigma; double[] dg, dl; Cluster clu; double lx, ly; Point3D g; double pull; double d2 = -1;
+        int layer; double resid, sigma; double[] dg, dl; TrackLine line; Cluster clu; double lx, ly; Point3D g; double pull; double d2 = -1;
     }
 
     public Aligner(Config cfg, FmtGeometry geom, List<Integer> layers, MilleWriter mille, String csvFile) throws IOException {
@@ -183,6 +204,9 @@ public class Aligner {
         this.rMin = cfg.getD("match.rMin_cm", geom.beamHole + 0.2);
         this.rMax = cfg.getD("match.rMax_cm", geom.rMax - 0.2);
         this.xMargin = cfg.getD("match.xMargin_cm", 0.2);
+        this.secondPass = cfg.getB("match.secondPass", false);
+        this.pass1Relax = cfg.getD("match.pass1Relax_mm", 20.0) / 10.;
+        if (secondPass && nLocal != 4) throw new IllegalArgumentException("match.secondPass needs track.nLocal = 4");
         this.minLayers = cfg.getI("match.minLayers", 2);
         this.commonXY = cfg.get("labels.xyMode", "layer").equalsIgnoreCase("common");
         List<String> wp = cfg.getStringList("labels.params", "dX,dY,dZ,rotX,rotY,rotZ");
@@ -207,7 +231,7 @@ public class Aligner {
         this.csv = csvFile == null ? null : new PrintWriter(csvFile);
         if (csv != null) csv.println("event,run,layer,resid_mm,lx_cm,ly_cm,gx_cm,gy_cm,gz_cm,p,theta,phi,sector,q,pid,size,energy,seed,region,nmatch,chi2,pull,refit,sigma_mm,time,d2_mm");
         int n = geom.nLayers + 1;
-        nAttempt = new long[n]; nNoState = new long[n]; nOutAcc = new long[n]; nNoCand = new long[n]; nAmbig = new long[n]; nMatch = new long[n];
+        nAttempt = new long[n]; nNoState = new long[n]; nOutAcc = new long[n]; nNoCand = new long[n]; nAmbig = new long[n]; nMatch = new long[n]; nPass2Drop = new long[n];
         hist = new long[n][NB]; sumR = new double[n]; sumR2 = new double[n]; nR = new long[n];
         System.out.printf(Locale.US, "[fmt-mille] zRef=%.3f cm, nLocal=%d, labels xyMode=%s, params=%s, match.mode=%s window=%.1f mm maxChi2ndf=%.1f, nuisance sector=%b sectorQP=%b sectorScale=%b sectorRot=%b shear=%b%n",
                 zRef, nLocal, commonXY ? "common" : "layer", wp, bestFit ? "bestfit" : "closest", window * 10, maxChi2ndf, nuisSector, nuisSectorQP, nuisSectorScale, nuisSectorRot, nuisShear);
@@ -351,16 +375,17 @@ public class Aligner {
                     int bi = 0; while (bi < EDGE_BINS.length && dEdge >= EDGE_BINS[bi]) bi++;
                     edgeHist[dIn <= dOut ? 0 : 1][L][bi]++;
                 }
-                if (r < rMin || r > rMax) { nOutAcc[L]++; continue; }
+                if (r < (secondPass ? rMin - pass1Relax : rMin) || r > (secondPass ? rMax + pass1Relax : rMax)) { nOutAcc[L]++; continue; }
+                final double xm = secondPass ? xMargin + pass1Relax : xMargin;
                 List<Meas> cl = new ArrayList<>();
                 for (Cluster c : clusters[L - 1]) {
                     if (!passCluster(c)) continue;
-                    if (c.region == 1 && lx > xMargin) continue;
-                    if (c.region == 3 && lx < -xMargin) continue;
+                    if (c.region == 1 && lx > xm) continue;
+                    if (c.region == 3 && lx < -xm) continue;
                     double d = Math.abs(c.centroid - ly);
                     if (d > window) continue;
                     Meas m = new Meas();
-                    m.layer = L; m.clu = c; m.lx = lx; m.ly = ly;
+                    m.layer = L; m.clu = c; m.lx = lx; m.ly = ly; m.line = line;
                     m.resid = (c.centroid - ly) * 10.;
                     double sig = useBankError && c.centroidError > 0 ? c.centroidError * 10. : sigmaMeasMm;
                     m.sigma = sig * (1 + sigmaSizeScale * (c.size - 1));
@@ -398,6 +423,26 @@ public class Aligner {
             int ndf = Math.max(1, best.size());
             int hb = (int) (chi2 / ndf * 4); if (hb >= 0 && hb < 200) hChi2[hb]++;
             if (chi2 / ndf > maxChi2ndf) { nChi2Cut++; continue; }
+            double[] aFit = null;
+            if (secondPass) {
+                // acceptance on the line fitted through the FMT hits, not on the reference line
+                aFit = localSolution(best, t);
+                List<Meas> kept = new ArrayList<>(best.size());
+                for (Meas m : best) {
+                    Point3D lc = geom.frame(m.layer).local(fitLine(m.line, aFit));
+                    double rf = lc == null ? Double.NaN : Math.hypot(lc.x(), lc.y());
+                    boolean in = lc != null && rf >= rMin && rf <= rMax
+                            && !(m.clu.region == 1 && lc.x() > xMargin) && !(m.clu.region == 3 && lc.x() < -xMargin);
+                    if (in) kept.add(m); else nPass2Drop[m.layer]++;
+                }
+                if (kept.size() < minLayers) { nPass2Track++; continue; }
+                if (kept.size() != best.size()) {
+                    best = kept;
+                    aFit = localSolution(best, t);
+                    pulls = new double[best.size()];
+                    chi2 = fitChi2(best, t, pulls);
+                }
+            }
             for (int i = 0; i < best.size(); i++) { best.get(i).pull = pulls[i]; nMatch[best.get(i).layer]++; }
             // ---- write the Millepede record ----
             double sPos = sigmaPos(t.p), sSlp = sigmaSlope(t.p);
@@ -416,31 +461,36 @@ public class Aligner {
                 Track.State s = t.states.get(m.layer);
                 TrackLine line = TrackLine.fromPointDir(zRef, s.x, s.y, s.z, s.cx, s.cy, s.cz);
                 applySectorCorrection(line, sec, qp);
-                m.dg = geom.globalDerivatives(m.layer, derivLine(t, m.layer, line, sec, qp));
+                // two-pass mode: residual, local and global derivatives on the line fitted through the FMT hits
+                TrackLine lineRec = secondPass ? fitLine(m.line, aFit) : derivLine(t, m.layer, line, sec, qp);
+                double[] dlRec = secondPass ? geom.localDerivatives(m.layer, lineRec) : m.dl;
+                double residRec = m.resid;
+                if (secondPass) { Point3D lf = geom.frame(m.layer).local(lineRec); if (lf != null) residRec = (m.clu.centroid - lf.y()) * 10.; }
+                m.dg = geom.globalDerivatives(m.layer, lineRec);
                 m.g = geom.frame(m.layer).global(line);
                 float[] dl = new float[nLocal];
-                for (int i = 0; i < nLocal; i++) dl[i] = (float) m.dl[i];
+                for (int i = 0; i < nLocal; i++) dl[i] = (float) dlRec[i];
                 List<Float> dgl = new ArrayList<>(); List<Integer> lab = new ArrayList<>();
                 for (int k = 0; k < 6; k++) if (writeParam[k]) { dgl.add((float) m.dg[k]); lab.add(label(m.layer, k)); }
                 if (nuisSector && sec > 0) {
-                    dgl.add((float) m.dl[0]); lab.add(sectorLabel(sec, 0));
-                    dgl.add((float) m.dl[1]); lab.add(sectorLabel(sec, 1));
+                    dgl.add((float) dlRec[0]); lab.add(sectorLabel(sec, 0));
+                    dgl.add((float) dlRec[1]); lab.add(sectorLabel(sec, 1));
                     if (nuisSectorQP) {
-                        dgl.add((float) (m.dl[0] * qp)); lab.add(sectorQPLabel(sec, 0));
-                        dgl.add((float) (m.dl[1] * qp)); lab.add(sectorQPLabel(sec, 1));
+                        dgl.add((float) (dlRec[0] * qp)); lab.add(sectorQPLabel(sec, 0));
+                        dgl.add((float) (dlRec[1] * qp)); lab.add(sectorQPLabel(sec, 1));
                     }
                     // slope-proportional (z-scale like) and azimuthal-rotation like track systematics
-                    if (nuisSectorScale) { dgl.add((float) (m.dl[0] * line.sx + m.dl[1] * line.sy)); lab.add(sectorScaleLabel(sec)); }
-                    if (nuisSectorRot)   { dgl.add((float) (0.01 * 10. * (-line.yr * m.dl[0] + line.xr * m.dl[1]))); lab.add(sectorRotLabel(sec)); }
+                    if (nuisSectorScale) { dgl.add((float) (dlRec[0] * lineRec.sx + dlRec[1] * lineRec.sy)); lab.add(sectorScaleLabel(sec)); }
+                    if (nuisSectorRot)   { dgl.add((float) (0.01 * 10. * (-lineRec.yr * dlRec[0] + lineRec.xr * dlRec[1]))); lab.add(sectorRotLabel(sec)); }
                 }
                 if (nuisShear) {
-                    dgl.add((float) ((line.xr * m.dl[0] - line.yr * m.dl[1]) / 10.)); lab.add(SHEAR1_LABEL);
-                    dgl.add((float) ((line.yr * m.dl[0] + line.xr * m.dl[1]) / 10.)); lab.add(SHEAR2_LABEL);
+                    dgl.add((float) ((lineRec.xr * dlRec[0] - lineRec.yr * dlRec[1]) / 10.)); lab.add(SHEAR1_LABEL);
+                    dgl.add((float) ((lineRec.yr * dlRec[0] + lineRec.xr * dlRec[1]) / 10.)); lab.add(SHEAR2_LABEL);
                 }
                 float[] dg = new float[dgl.size()]; int[] lb = new int[dgl.size()];
                 for (int i = 0; i < dg.length; i++) { dg[i] = dgl.get(i); lb[i] = lab.get(i); }
                 double sigma = nLocal == 0 ? Math.hypot(m.sigma, sPos) : m.sigma;
-                mille.mille(dl, dg, lb, (float) m.resid, (float) sigma);
+                mille.mille(dl, dg, lb, (float) residRec, (float) sigma);
                 // monitoring
                 int L = m.layer;
                 int b = (int) ((m.resid + HMAX) / (2 * HMAX) * NB);
@@ -460,12 +510,13 @@ public class Aligner {
                 double[][] li = Cov.invertLower(Cov.cholesky(pc));
                 for (int i = 0; i < nLocal; i++) {
                     float[] dl = new float[nLocal];
-                    for (int j = 0; j < nLocal; j++) dl[j] = (float) li[i][j];
-                    mille.mille(dl, new float[0], new int[0], 0f, 1f);
+                    double mu = 0;   // measured value of the correction to the fitted line: minus the fitted correction
+                    for (int j = 0; j < nLocal; j++) { dl[j] = (float) li[i][j]; if (secondPass) mu -= li[i][j] * aFit[j]; }
+                    mille.mille(dl, new float[0], new int[0], (float) mu, 1f);
                 }
             } else for (int i = 0; i < nLocal; i++) {
                 float[] dl = new float[nLocal]; dl[i] = 1f;
-                mille.mille(dl, new float[0], new int[0], 0f, (float) (i < 2 ? sPos : sSlp));
+                mille.mille(dl, new float[0], new int[0], secondPass ? (float) -aFit[i] : 0f, (float) (i < 2 ? sPos : sSlp));
             }
             mille.end();
             nRecords++; nMeasTot += best.size(); nByTorus[torusBin] += best.size();
@@ -564,6 +615,11 @@ public class Aligner {
                     sb.append('\n');
                 }
             }
+        }
+        if (secondPass) {
+            sb.append(String.format(Locale.US, "second pass: acceptance and derivatives on the fitted line (pass-1 acceptance widened by %.1f mm); measurements dropped by the fitted-line acceptance:", pass1Relax * 10));
+            for (int L : layers) sb.append(String.format(Locale.US, " layer %d: %d", L, nPass2Drop[L]));
+            sb.append(String.format(Locale.US, "; tracks dropped below %d layers: %d%n", minLayers, nPass2Track));
         }
         sb.append(warn);
         return sb.toString();

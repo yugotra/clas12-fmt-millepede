@@ -24,7 +24,7 @@ instead the covariance the DC Kalman fit reports for the track:
 Other keys: `track.cov.matchPrior` (`diag` by default: the cluster-combination search, the ambiguity cut and the chi2
 cut use the diagonal prior, so the hit sample is the same as without the covariance prior; `cov` uses the covariance
 there too), `track.cov.scale` (multiplies C), `track.cov.floorXY_mm` and `track.cov.floorSlope_mrad` (added in
-quadrature for systematics the Kalman fit does not know). The summary prints the median prior widths, the
+quadrature for systematics the Kalman fit does not know)), `match.secondPass` (off by default: acceptance and derivatives on the fitted line, see "Second pass"). The summary prints the median prior widths, the
 x0-tx correlation, and an estimate of the scale the data support: the factor on the covariance for which the
 median of r^2 / (sigma_meas^2 + d C d^T) over matched hits is 0.455, the median of chi2 with one degree of freedom.
 
@@ -237,7 +237,7 @@ What it shows:
    toy's response per percent of tracks near an edge, a reference error of about 2 mm and a rigid stack, and the effect
    grows faster than linearly with the reference error (sigma to the power 1.5 to 1.7), so a data reference error 20 %
    larger would give about 30 % more. The usual remedy, deciding the acceptance on the line fitted through the FMT hits
-   (a second pass, as for the derivatives), is not implemented.
+   (a second pass, as for the derivatives), is implemented as `match.secondPass` (section "Second pass" below).
 
    **It is not the cuts or the down-weighting.** `config/toy.properties` switches on `pede.chisqcut 30 6` and
    `outlierdownweighting 3` (off by default in pede), and the matching uses `match.maxChi2ndf` 15, a 10 mm window and the
@@ -252,8 +252,8 @@ What it shows:
    better. The runs share seeds 21 to 50 and are not independent of each other. On data the corresponding effect (the
    derivatives are taken on the DC reference line) exists whenever the reference errors are large and correlated,
    as with TBCovMat; the toy size is 0.03 to 0.04 mm in dZ, small against the 0.5 to 0.7 mm differences between
-   priors. The usual remedy, recomputing the global derivatives on the line fitted through the FMT hits before the
-   record is written, is not implemented.
+   priors. The usual remedy, recomputing the derivatives on the line fitted through the FMT hits, is implemented as
+   `match.secondPass` (section "Second pass" below).
 2. **The covariance prior has a smaller scatter** (0.038 to 0.047 mm against 0.044 to 0.068 mm for the diagonal prior)
    and its scatter does not depend on its scale for scale >= 0.19. That reproduces the qualitative behaviour on data
    (z insensitive to prior size under the covariance prior).
@@ -401,6 +401,57 @@ What it shows:
    -0.07 to +0.14 cm with bootstrap errors of 0.06 to 0.26 cm (torus +: +0.12 +- 0.07 and +0.14 +- 0.12 cm; torus -:
    -0.07 +- 0.26 and +0.09 +- 0.16 cm), the same sign as the median shift but 3 to 10 times noisier. The Gaussian
    widths of the wall fits are likewise inside their errors. An absolute answer needs full-statistics files.
+
+## Second pass: acceptance and derivatives on the fitted line
+
+`match.secondPass=true` (off by default; needs `track.nLocal = 4`; `match.pass1Relax_mm`, default 20, sets the widening)
+removes the two effects found above, which both come from using the DC reference line where the FMT-fitted line is
+better.
+
+1. **Pass 1** is the existing matching and local fit, with the radial acceptance (`match.rMin_cm`, `match.rMax_cm`) and
+   the half-plane margin (`match.xMargin_cm`) widened by `match.pass1Relax_mm`, so that the reference error no longer
+   decides which hits exist. The prior used for the local fit is the one used in the record (the covariance prior if
+   enabled).
+2. **Pass 2** builds, for each layer, the line fitted through the FMT hits (the reference line of that layer plus the
+   fitted local corrections) and applies the original acceptance to it. Hits that fail are dropped (a track with fewer
+   than `match.minLayers` is dropped) and the local fit is redone.
+3. **The record** is written about the fitted line: the residual is taken from the fitted line, the local and global
+   derivatives (and the sector nuisance terms) are evaluated on it, and the prior rows measure minus the fitted
+   correction instead of zero. The residual and calibration statistics in the summary and the residual CSV still refer to
+   the reference line, so they are comparable with runs without the option. The toy's `toy.derivLine` is ignored.
+   The summary prints how many measurements and tracks the fitted-line acceptance dropped.
+
+Toy validation (correlated toy, `scripts/toy_corr_study.py --extra=--match.secondPass=true`, seeds 51 to 110, 60 seeds
+unless stated, diag x1 / cov x1; with the option off the results are bit-identical to before):
+
+- noise free, nothing injected: dZ bias +0.023 +-0.007 / +0.007 +-0.005 mm (reference-line derivatives and default cuts:
+  +0.049 / +0.041 mm in the paired true-line study);
+- realistic toy (noise clusters, quantisation, 95 % efficiency), nothing injected: +0.047 +-0.006 / +0.043 +-0.005 mm
+  without the option and +0.019 +-0.006 / +0.006 +-0.005 with it (paired change -0.028 +-0.001 / -0.037 +-0.001);
+- realistic toy with the injected constants dX 0.8, dY -0.5, dZ 1.5 mm, rotZ 0.3 / -0.4 / 0.15 degrees (30 seeds): the dZ
+  bias goes from +0.050 +-0.009 / +0.043 +-0.008 to +0.021 +-0.009 / +0.005 +-0.008 mm; the biases on dX, dY and rotZ
+  (+0.007, -0.003, -0.004 degrees for diag) and the scatter of dZ (0.047 against 0.048 mm) are unchanged.
+
+So for the covariance prior the bias is removed (every row consistent with zero), and for the diagonal prior about half
+of it remains (+0.02 mm, 3 sigma). That remainder does not shrink with a wider diagonal prior (noise free, nothing
+injected, diag x2 / x4: +0.055 / +0.058 without and +0.026 / +0.026 with the option), so it is not the width of the
+prior; it is specific to the diagonal prior, which ignores the x0-tx correlation of -0.95 of the toy's reference errors.
+That is an interpretation: it was not tested separately.
+
+Data (RG-D control files, 8 iterations with the window schedule 12, 10, 8, 6, 5, 4, 4, 4 mm, start table
+`rgd_rigid10mm_flipped.txt`, whole files; `track.prior=cov`, scale 1, `matchPrior=diag` for the cov rows). The runs with
+the option off reproduce the earlier constants exactly. dZ1 (mm) without / with the option:
+
+- diag: torus - 25.629 / 25.604, torus + 19.005 / 19.088, gap (torus - minus torus +) 6.624 / 6.516;
+- cov: torus - 26.162 / 26.140, torus + 19.718 / 19.788, gap 6.444 / 6.352.
+
+The gap shrinks by 0.108 mm (diag) and 0.092 mm (cov), 1.6 % and 1.4 %: the sign and the order of magnitude of the
+polarity difference estimated from the edge counts above (0.09 to 0.25 mm), at its low end. The individual shifts
+(-0.02 mm for torus -, +0.07 to +0.08 mm for torus +) are smaller than the estimate for torus -. The cov - diag
+shifts of dZ1, 0.533 / 0.713 mm (torus - / +) without the option, are 0.535 / 0.699 mm with it: the edge effect is
+not the origin of the difference between the priors. dX and dY change by less than 0.015 mm and rotZ1 by 0.05 degrees
+for cov (0.01 for diag). The fitted-line acceptance drops 17 to 71 measurements per layer and 31 / 105 tracks (torus - /
++, cov) of about 20,000. pede converged in all eight runs.
 
 ## What it does not show
 
