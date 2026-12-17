@@ -5,8 +5,8 @@
 // with the DC and FMT vertices for the vertex-resolution comparison (vertex_compare.py).
 //
 //   run-groovy fmt_refit_vertex.groovy -var rge_spring2024 [-align file.txt] -conditions manifest.json [-skip S] [-n N] [-o out.csv] files...
-//   -skip S ignores the first S events read (counted over all input files; use one file per run) (to evaluate on events a fit did not use); -n N then counts all events
-//   of a file including the skipped ones, so the first S+K events with -skip S -n S+K gives K evaluated events.
+//   -skip S ignores the first S events read, to evaluate on events a fit did not use. Events are counted over the whole
+//   run (all input files), so use one file per run; -n N counts the skipped events too: -skip S -n S+K evaluates K events.
 import groovy.json.JsonSlurper
 import org.jlab.jnp.hipo4.io.HipoReader
 import org.jlab.jnp.hipo4.data.*
