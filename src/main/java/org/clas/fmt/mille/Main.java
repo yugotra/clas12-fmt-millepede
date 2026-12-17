@@ -89,14 +89,15 @@ public class Main {
         // ---- sources ----
         String source = cfg.get("track.source", "auto");
         Swimmer swimmer = null;
-        if (toy < 0 && (source.equals("swim") || cfg.get("track.prior", "diag").equalsIgnoreCase("cov"))) {   // the toy needs no field maps
+        boolean toyVcov = toy >= 0 && cfg.getB("toy.vcov.enable", false);
+        if (toyVcov || (toy < 0 && (source.equals("swim") || cfg.get("track.prior", "diag").equalsIgnoreCase("cov")))) {   // the plain toy needs no field maps
             swimmer = new Swimmer(geom, layers,
                     cfg.get("swim.torusMap", "Symm_torus_r2501_phi16_z251_24Apr2018.dat"),
                     cfg.get("swim.solenoidMap", "Symm_solenoid_r601_phi1_z1201_13June2018.dat"),
                     cfg.getD("swim.solenoidShift_cm", 0.0));
         }
         EventProvider ev;
-        if (toy >= 0) ev = new ToyEventProvider(cfg, geom, layers, toy);
+        if (toy >= 0) ev = new ToyEventProvider(cfg, geom, layers, toy, swimmer);
         else ev = new HipoEventProvider(files, source, swimmer, geom.nLayers, cfg.getI("events.max", 0),
                 cfg.getI("events.skip", 0), cfg.getI("events.maxPerFile", 0));
 

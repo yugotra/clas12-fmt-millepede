@@ -83,7 +83,7 @@ updates the constants.
 
 Run the tests with `python3 -m unittest discover -s tests`. The swimmer's field switching (torus and solenoid scales
 following each event, in one JVM) is checked separately; it needs coatjava and its field maps and exits with status 0
-when all checks pass: `CLAS12DIR=/path/to/coatjava tests/field_switch/run_check.sh`.
+when all checks pass: `CLAS12DIR=/path/to/coatjava tests/field_switch/run_check.sh`. A second check of the same kind compares the vertex-to-FMT covariance transport with a Monte Carlo (`tests/vcov_toy/run_check.sh`).
 
 ## Caveats
 

@@ -162,6 +162,41 @@ What it shows:
 Caveats: the toy has one noise cluster per layer, Gaussian strips, independent x and y errors, an error model with the
 same correlation for every track, and a bias that is the same for every track. It tests the estimator, not the DC.
 
+## Vertex-covariance toy (end-to-end test of the transport)
+
+The earlier toys hand the aligner a covariance of the line parameters at the FMT plane directly, so they never
+exercised `Swimmer.lineCovariance`, the transport from the DC vertex covariance (x, y, z, theta, phi, p) to
+(x0, y0, tx, ty) with its z column. `toy.vcov.enable=true` (needs coatjava and its field maps; `toy.torus` and
+`toy.solenoid` set the field) does. Tracks are drawn at a true vertex state and swum to the plane with the coatjava
+swimmer; the reference track is the swim of the vertex state perturbed by errors drawn in the 25 degree tilted sector
+frame (sigma 6 mm, 6 mm, 0.6 mrad, 9.7 mrad, 0.6 % in p, so the lab matrix has rank five and var(z) = sin^2(25)
+var(x_t)); the track carries that lab covariance as `cov6`, as TBCovMat does. `toy.vcov.trueScale` multiplies the true
+errors to make the claim too wide.
+
+1. **Monte Carlo check of `lineCovariance`** (`tests/vcov_toy/run_check.sh`, 4 tracks in sectors 1, 3, 5, 2 with both
+   charges, 40,000 draws each): the model variances agree with the empirical ones to 1.2 % at worst and the
+   correlations to 0.010. The negative control, the same transport with the z row and column of the vertex covariance
+   dropped (what the first prototype did), deviates by 0.18 to 0.34, so the check can see the omission.
+2. **Consistency of the toy itself**: the mean chi2 of (reference - true) against the derived line covariance is 4.011
+   for four parameters, and e^2/var is 1.00 to 1.01 in each of x0, y0, tx, ty (20,000 tracks).
+3. **Through the aligner** (one seed of 20,000 events, no noise clusters, matching window 40 mm, injected dX 0.8,
+   dY -0.5, dZ 1.5 mm, rotZ 0.30 / -0.40 / 0.15 degrees, sector nuisance terms off, 4 iterations, cov x1):
+   with `track.cov.matchPrior=cov` the constants come back as dX 0.80, dY -0.50, dZ 1.55 mm and rotZ 0.33 / -0.38 /
+   0.17, and the calibrator suggests 0.97 for the exact claim and 0.158 with the true errors scaled by 0.4 (expected
+   0.16). The transport, the units and the calibrator are therefore consistent.
+4. **A finding about the matching prior.** With the default `track.cov.matchPrior=diag` the same run uses 9,645 tracks
+   instead of 17,010, suggests 0.47 for the exact claim, and returns dZ 0.75 mm for the injected 1.5. The diagonal
+   prior is 1.2 mm wide in x0 against true errors of 6 mm, so its chi2 cut removes the tracks with large errors and
+   the surviving sample is too good: the calibration is biased low and the constants are biased. The diagonal prior
+   as the fit prior with the same truth stops in pede (no result in iteration 2). The effect needs true errors well
+   above the diagonal prior. On the RG-D data it is absent: matching with the covariance changes dZ1 by 0.03 mm
+   (26.132 against 26.162) and leaves the calibration hint at 0.18, so the 0.18 reported above is not a
+   truncation artefact and the data errors really are smaller than TBCovMat claims. A calibration run on a new
+   data set should still use `matchPrior=cov`, which removes the question.
+
+Not covered: noise clusters and the default window in this mode, more than one seed, and a field map that differs
+from the one the reconstruction used.
+
 ## FMT-refit vertex comparison (held-out events)
 
 Tables were fitted on the first 10,000 events of each control file (`-b 10000`, 8 iterations, windows 12,10,8,6,5,4,4,4,

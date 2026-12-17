@@ -28,12 +28,22 @@ public class ToyEventProvider implements EventProvider {
     // correlated reference-track errors (toy.corr.*) and a systematic radial bias of the reference track (toy.bias.*)
     private final boolean corrOn;
     private final double cSigX, cSigT, cRho, cSpread, cInfl, biasR, biasS, tailFrac, tailScale;
+    // vertex-covariance mode (toy.vcov.*): tracks are swum from a true vertex state with the coatjava swimmer; the
+    // reference track is the swim of the vertex state perturbed by errors drawn from a lab-frame 6x6 covariance of
+    // (x, y, z, theta, phi, p) built in the 25 degree tilted sector frame (rank five, var(z) = sin^2(25) var(x_t)),
+    // and that covariance is what the track carries (cov6), so the aligner's vertex-to-FMT transport is exercised.
+    private final boolean vcovOn;
+    private final Swimmer swimmer;
+    private final double vSigXt, vSigYt, vSigTh, vSigPh, vSigP, vTrueScale, torusScale, solenoidScale;
     private long n = 0;
+    private double vcovChi2Sum = 0; private long vcovChi2N = 0; private final double[] vcovErrSum2 = new double[4];
     private List<Track> tracks;
     private List<Cluster>[] clusters;
     public final AlignmentConstants trueOffsets;
 
-    public ToyEventProvider(Config cfg, FmtGeometry geom, List<Integer> layers, long nEvents) {
+    public ToyEventProvider(Config cfg, FmtGeometry geom, List<Integer> layers, long nEvents) { this(cfg, geom, layers, nEvents, null); }
+
+    public ToyEventProvider(Config cfg, FmtGeometry geom, List<Integer> layers, long nEvents, Swimmer swimmer) {
         this.nominal = geom;
         this.layers = layers;
         this.nEvents = nEvents;
@@ -53,6 +63,20 @@ public class ToyEventProvider implements EventProvider {
         this.vzMin      = cfg.getD("toy.vzMin_cm", -5.0);
         this.vzMax      = cfg.getD("toy.vzMax_cm", 5.0);
         this.noise      = cfg.getI("toy.noiseClusters", 1);
+        this.vcovOn     = cfg.getB("toy.vcov.enable", false);
+        this.swimmer    = swimmer;
+        this.vSigXt     = cfg.getD("toy.vcov.sigmaXt_cm", 0.6);
+        this.vSigYt     = cfg.getD("toy.vcov.sigmaYt_cm", 0.6);
+        this.vSigTh     = cfg.getD("toy.vcov.sigmaTheta_mrad", 0.6) * 1e-3;
+        this.vSigPh     = cfg.getD("toy.vcov.sigmaPhi_mrad", 9.7) * 1e-3;
+        this.vSigP      = cfg.getD("toy.vcov.sigmaPfrac", 0.006);
+        this.vTrueScale = cfg.getD("toy.vcov.trueScale", 1.0);   // true errors = claimed covariance x trueScale^2
+        this.torusScale = cfg.getD("toy.torus", 0.0);
+        this.solenoidScale = cfg.getD("toy.solenoid", 0.0);
+        if (vcovOn) {
+            if (swimmer == null) throw new IllegalArgumentException("toy.vcov.enable needs the swimmer (coatjava field maps)");
+            swimmer.ensureField(solenoidScale, torusScale);
+        }
         // Correlated errors of the reference track at zRef: (x0, tx) and (y0, ty) each have correlation toy.corr.rho,
         // core widths toy.corr.sigmaX_mm / toy.corr.sigmaSlope_mrad, times a per-track lognormal factor exp(spread * N(0,1)).
         // The covariance claimed to the aligner is the true one times toy.corr.claimInflation^2 (a Kalman covariance
@@ -87,12 +111,20 @@ public class ToyEventProvider implements EventProvider {
     @Override
     @SuppressWarnings("unchecked")
     public boolean next() {
-        if (n >= nEvents) return false;
+        if (n >= nEvents) {
+            if (vcovOn && vcovChi2N > 0 && n == nEvents) {
+                System.out.printf(java.util.Locale.US, "[toy] vertex-covariance consistency on %d tracks: mean chi2 of (reference - true) against the derived line covariance %.3f (4 degrees of freedom expected 4); mean e^2/var: x0 %.3f y0 %.3f tx %.3f ty %.3f%n",
+                        vcovChi2N, vcovChi2Sum / vcovChi2N, vcovErrSum2[0] / vcovChi2N, vcovErrSum2[1] / vcovChi2N, vcovErrSum2[2] / vcovChi2N, vcovErrSum2[3] / vcovChi2N);
+                n++;
+            }
+            return false;
+        }
         n++;
         tracks = new ArrayList<>();
         clusters = new List[nominal.nLayers];
         for (int i = 0; i < nominal.nLayers; i++) clusters[i] = new ArrayList<>();
         int cidx = 0;
+        if (vcovOn) { fillVcov(); return true; }
         for (int it = 0; it < tracksPerEvent; it++) {
             double p = pMin + rnd.nextDouble() * (pMax - pMin);
             double th = Math.toRadians(thetaMin + rnd.nextDouble() * (thetaMax - thetaMin));
@@ -156,6 +188,79 @@ public class ToyEventProvider implements EventProvider {
         return true;
     }
 
+
+    /** Lab-frame vertex covariance (x, y, z, theta, phi, p; cm, rad, GeV) of the tilted-frame errors, for a track of this sector and momentum. */
+    public static double[][] vertexCov(int sector, double p, double sXt, double sYt, double sTh, double sPh, double sPfrac) {
+        double psi = Math.toRadians((sector - 1) * 60.), c25 = Math.cos(Math.toRadians(25)), s25 = Math.sin(Math.toRadians(25));
+        double[][] a = new double[6][5];
+        a[0][0] = Math.cos(psi) * c25; a[1][0] = Math.sin(psi) * c25; a[2][0] = -s25;   // x_t: rotate about y by 25 deg, then about z by the sector angle
+        a[0][1] = -Math.sin(psi);      a[1][1] = Math.cos(psi);                         // y_t
+        a[3][2] = 1; a[4][3] = 1; a[5][4] = 1;                                           // theta, phi, p
+        double[] s = {sXt, sYt, sTh, sPh, sPfrac * p};
+        double[][] c = new double[6][6];
+        for (int i = 0; i < 6; i++) for (int j = 0; j < 6; j++) for (int k = 0; k < 5; k++) c[i][j] += a[i][k] * s[k] * s[k] * a[j][k];
+        return c;
+    }
+
+    private void fillVcov() {
+        for (int it = 0; it < tracksPerEvent; it++) {
+            double p = pMin + rnd.nextDouble() * (pMax - pMin);
+            double th = Math.toRadians(thetaMin + rnd.nextDouble() * (thetaMax - thetaMin));
+            double ph = rnd.nextDouble() * 2 * Math.PI;
+            double vz = vzMin + rnd.nextDouble() * (vzMax - vzMin);
+            int q = rnd.nextBoolean() ? -1 : 1;
+            double zRef = truth.meanPlaneZ(layers);
+            double[] tl = swimmer.swimToZ(0, 0, vz, th, ph, p, q, zRef);
+            if (tl == null) continue;
+            TrackLine trueLine = new TrackLine(zRef, tl[0] / 10., tl[1] / 10., tl[2] * 1e-3, tl[3] * 1e-3);
+            int cidx0 = 0; for (List<Cluster> cl : clusters) cidx0 += cl.size();
+            int cidx = cidx0;
+            for (int L : layers) {
+                Point3D loc = truth.frame(L).local(trueLine);
+                if (loc == null) continue;
+                double r = Math.hypot(loc.x(), loc.y());
+                if (r < truth.beamHole || r > truth.rMax) continue;
+                if (rnd.nextDouble() > eff) continue;
+                addCluster(L, loc.y() + gaus(sigmaStrip), loc.x() < 0, cidx++);
+            }
+            for (int L : layers) for (int k = 0; k < noise; k++) addCluster(L, (rnd.nextDouble() * 2 - 1) * truth.rMax, rnd.nextBoolean(), cidx++);
+            int sector = 1 + (int) (Math.floor((Math.toDegrees(ph) + 30 + 360) / 60.) % 6);
+            double[][] c6 = vertexCov(sector, p, vSigXt, vSigYt, vSigTh, vSigPh, vSigP);
+            // true errors: five independent tilted-frame draws mapped to the lab (same A as in vertexCov), times trueScale
+            double psi = Math.toRadians((sector - 1) * 60.), c25 = Math.cos(Math.toRadians(25)), s25 = Math.sin(Math.toRadians(25));
+            double ex = vTrueScale * vSigXt * rnd.nextGaussian(), ey = vTrueScale * vSigYt * rnd.nextGaussian();
+            double[] v = {Math.cos(psi) * c25 * ex - Math.sin(psi) * ey, Math.sin(psi) * c25 * ex + Math.cos(psi) * ey, vz - s25 * ex,
+                          th + vTrueScale * vSigTh * rnd.nextGaussian(), ph + vTrueScale * vSigPh * rnd.nextGaussian(),
+                          p + vTrueScale * vSigP * p * rnd.nextGaussian()};
+            double[] rl = swimmer.swimToZ(v[0], v[1], v[2], v[3], v[4], v[5], q, zRef);
+            if (rl == null) continue;
+            TrackLine ref = new TrackLine(zRef, rl[0] / 10., rl[1] / 10., rl[2] * 1e-3, rl[3] * 1e-3);
+            Track t = new Track();
+            t.index = it; t.id = it; t.q = q; t.pid = q < 0 ? 11 : 2212; t.sector = sector;
+            double st = Math.sin(v[3]);
+            t.px = v[5] * st * Math.cos(v[4]); t.py = v[5] * st * Math.sin(v[4]); t.pz = v[5] * Math.cos(v[3]); t.p = v[5];
+            t.vx = v[0]; t.vy = v[1]; t.vz = v[2]; t.ndf = 20; t.chi2 = 20;
+            t.cov6 = c6;
+            double dz = 1 / Math.sqrt(1 + ref.sx * ref.sx + ref.sy * ref.sy);
+            for (int L : layers) {
+                Point3D g = nominal.frame(L).global(ref);
+                t.states.put(L, new Track.State(g.x(), g.y(), g.z(), ref.sx * dz, ref.sy * dz, dz));
+            }
+            // consistency of the toy itself: (reference - true) line parameters against the covariance the aligner will derive
+            double[][] lc = swimmer.lineCovariance(t, zRef);
+            if (lc != null) {
+                double[] e = {rl[0] - tl[0], rl[1] - tl[1], rl[2] - tl[2], rl[3] - tl[3]};
+                double[][] inv = Cov.invertSpd(lc);
+                if (inv != null) {
+                    double c2 = 0; for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) c2 += e[a] * inv[a][b] * e[b];
+                    vcovChi2Sum += c2; vcovChi2N++;
+                    for (int a = 0; a < 4; a++) vcovErrSum2[a] += e[a] * e[a] / lc[a][a];
+                }
+            }
+            tracks.add(t);
+        }
+    }
+
     private void addCluster(int L, double y, boolean xNegative, int idx) {
         if (Math.abs(y) > truth.rMax) return;
         // nearest strip: search the strip whose centre is closest, respecting the half-strip regions
@@ -178,8 +283,8 @@ public class ToyEventProvider implements EventProvider {
     }
 
     @Override public int run() { return 0; }
-    @Override public double torus() { return 0; }
-    @Override public double solenoid() { return 0; }
+    @Override public double torus() { return torusScale; }
+    @Override public double solenoid() { return solenoidScale; }
     @Override public List<Track> tracks() { return tracks; }
     @Override public List<Cluster>[] clusters() { return clusters; }
     @Override public long eventsRead() { return n; }
