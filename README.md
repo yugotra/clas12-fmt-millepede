@@ -29,7 +29,7 @@ scripts/
    plot_residuals.py    monitoring plots from the residual CSV
    average_align.py     equal-weight average of alignment tables, spread as a systematic
    check_disk1_frame.py classify the disk-1 frame of a reconstruction before combining files
-   fmt_refit_vertex.groovy, vertex_compare.py   independent validation: FMT-refit vertex width
+   fmt_refit_vertex.groovy, vertex_compare.py, vertex_paired.py   independent validation: FMT-refit vertex width
    check_fmt_content.groovy, skim_fmt_alignment.groovy, event_span.groovy   input checks and skimming
    ccdb_table_check.groovy   which CCDB tables a run resolves
 config/    run-group configs (RG-A spring 2018, RG-D fall 2023, RG-E spring 2024, zero-field, toy) and starting tables

@@ -4,7 +4,9 @@
 // alignment constants taken either from CCDB or from a text file, and writes one CSV row per DC track
 // with the DC and FMT vertices for the vertex-resolution comparison (vertex_compare.py).
 //
-//   run-groovy fmt_refit_vertex.groovy -var rge_spring2024 [-align file.txt] -conditions manifest.json [-n N] [-o out.csv] files...
+//   run-groovy fmt_refit_vertex.groovy -var rge_spring2024 [-align file.txt] -conditions manifest.json [-skip S] [-n N] [-o out.csv] files...
+//   -skip S ignores the first S events read (counted over all input files; use one file per run) (to evaluate on events a fit did not use); -n N then counts all events
+//   of a file including the skipped ones, so the first S+K events with -skip S -n S+K gives K evaluated events.
 import groovy.json.JsonSlurper
 import org.jlab.jnp.hipo4.io.HipoReader
 import org.jlab.jnp.hipo4.data.*
@@ -26,7 +28,7 @@ import org.jlab.utils.CLASResources
 
 // ---------- options ----------
 String variation = "rge_spring2024"; String alignFile = null; int nmax = -1; String out = "refit.csv"
-String conditionsFile = null; boolean legacyFields = false
+String conditionsFile = null; boolean legacyFields = false; int skipN = 0
 List<String> files = []
 for (int i = 0; i < args.length; i++) {
     switch (args[i]) {
@@ -35,6 +37,7 @@ for (int i = 0; i < args.length; i++) {
         case "-var":   variation = args[++i]; break
         case "-align": alignFile = args[++i]; break
         case "-n":     nmax = args[++i].toInteger(); break
+        case "-skip":  skipN = args[++i].toInteger(); break
         case "-o":     out = args[++i]; break
         default:       files << args[i]
     }
@@ -142,6 +145,7 @@ files.each { fn ->
     Event ev = new Event()
     while (r.hasNext() && (nmax < 0 || nEv < nmax)) {
         r.nextEvent(ev); nEv++
+        if (nEv <= skipN) continue
         ev.read(bRun); ev.read(bHit); ev.read(bPart); ev.read(bTrk); if (bFT != null) ev.read(bFT)
         if (bRun.getRows() == 0) continue
         int rr = bRun.getInt("run", 0)
