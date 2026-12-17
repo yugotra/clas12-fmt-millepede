@@ -57,6 +57,9 @@ public class Aligner {
     private long nEvents = 0, nTracks = 0, nTracksPass = 0, nRecords = 0, nMeasTot = 0, nChi2Cut = 0, nAmbigTrack = 0, nFewLayers = 0;
     private long nEvtCluCut = 0, nCluSum = 0, nCluEvents = 0;
     private final long[] nAttempt, nNoState, nOutAcc, nNoCand, nAmbig, nMatch;
+    // predicted hits by signed distance [mm, + inside] to the nearer radial acceptance edge (rMin, rMax), before the cut
+    private static final double[] EDGE_BINS = {-8, -4, -2, 0, 2, 4, 8};
+    private long[][] edgeHist;
     private final int NB = 1000; private final double HMAX = 25.0; // residual histograms in mm
     private final long[][] hist;
     private final double[] sumR, sumR2; private final long[] nR;
@@ -341,6 +344,12 @@ public class Aligner {
                         }
                     }
                 }
+                {
+                    if (edgeHist == null) edgeHist = new long[nOutAcc.length][EDGE_BINS.length + 1];
+                    double dEdge = Math.min(r - rMin, rMax - r) * 10.;
+                    int bi = 0; while (bi < EDGE_BINS.length && dEdge >= EDGE_BINS[bi]) bi++;
+                    edgeHist[L][bi]++;
+                }
                 if (r < rMin || r > rMax) { nOutAcc[L]++; continue; }
                 List<Meas> cl = new ArrayList<>();
                 for (Cluster c : clusters[L - 1]) {
@@ -542,6 +551,16 @@ public class Aligner {
                     L, nAttempt[L], nNoState[L], nOutAcc[L], nNoCand[L], nAmbig[L], nMatch[L], med, (q84 - q16) / 2, mean, rms, purity));
             if (nIn > 100 && purity < 0.1) warn.append(String.format(Locale.US,
                     "WARNING: layer %d has no significant track-correlated peak (purity %.2f): dead/out-of-time layer or misaligned beyond the window; consider excluding it%n", L, purity));
+        }
+        if (edgeHist != null) {
+            sb.append("predicted hits by distance to the nearer radial acceptance edge (mm, + inside; rMin ")
+              .append(String.format(Locale.US, "%.2f cm, rMax %.2f cm), per layer, before the cut:%n", rMin, rMax));
+            sb.append("  layer     <-8   -8..-4   -4..-2    -2..0     0..2     2..4     4..8      >8\n");
+            for (int L : layers) {
+                sb.append(String.format(Locale.US, "  %5d", L));
+                for (long c : edgeHist[L]) sb.append(String.format(Locale.US, " %8d", c));
+                sb.append('\n');
+            }
         }
         sb.append(warn);
         return sb.toString();

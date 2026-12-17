@@ -200,9 +200,25 @@ What it shows:
    +-0.005); the two corrections were measured separately with the other left as it was, so their sum is not a
    measurement of the combined case.
 
-   On data the same cuts use the DC reference line, so the same selection effect exists wherever tracks come within
-   about the reference error of an edge; its size on data was not measured. The usual remedy, deciding the acceptance on
-   the line fitted through the FMT hits (a second pass, as for the derivatives), is not implemented.
+   **How many data tracks are near an edge.** Every summary now lists the predicted hits by signed distance to the nearer
+   radial acceptance edge (rMin 4.46 cm, rMax 18.28 cm), before the cut (`edgeHist` in `Aligner`). One iteration on the
+   RG-D control files (`ctrl_18329-10-14.hipo` torus -, 17,708 predicted hits in the three layers; `ctrl_18528-10-14.hipo`
+   torus +, 35,385) and on the correlated toy (rho = -0.95, 20,000 events, 60,000 predicted hits):
+
+   - within 2 mm of an edge: 6.1 % (torus -), 14.0 % (torus +), 4.1 % (toy);
+   - within 4 mm of an edge: 12.0 %, 27.1 %, 8.2 % (per layer 10.8 to 13.2 %, 26.7 to 27.3 %, 7.9 to 8.3 %);
+   - rejected by the radial cut: 14.5 %, 29.2 %, 12.3 %.
+
+   So in the data a larger share of tracks sits within the reference error of an edge than in the toy, and about three
+   times larger for torus +. The calibrated reference error on data is about 2 mm in the local coordinate (median
+   sigma(x0) 4.75 mm times the square root of the calibration hint 0.18), the same as the toy's 2.1 mm. If the dZ shift
+   from the edge cuts were simply proportional to the share within 4 mm (toy: 0.02 to 0.03 mm at 8.2 %), it would be
+   about 0.03 to 0.04 mm for torus - and 0.07 to 0.09 mm for torus +, with a sign that depends on how the tracks are
+   distributed between the inner and the outer edge and was not determined. That is a scaling argument, not a
+   measurement: the data kinematics differ from the toy's uniform theta from 7 to 32 degrees, the effect of the edges
+   on dZ was not measured on data, and the polarity difference it would imply (about 0.05 mm of the 6.4 mm gap, 10 % of
+   the 0.5 to 0.7 mm shifts between the priors) is small but not zero. The usual remedy, deciding the acceptance on the
+   line fitted through the FMT hits (a second pass, as for the derivatives), is not implemented.
 
    **It is not the cuts or the down-weighting.** `config/toy.properties` switches on `pede.chisqcut 30 6` and
    `outlierdownweighting 3` (off by default in pede), and the matching uses `match.maxChi2ndf` 15, a 10 mm window and the
