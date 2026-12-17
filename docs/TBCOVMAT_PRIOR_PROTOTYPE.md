@@ -154,11 +154,21 @@ What it shows:
    free and nothing injected, the dZ bias is +0.044 +-0.010 / +0.034 +-0.007 mm (diag / cov, 30 fresh seeds), and it falls
    with the size of those errors: +0.014 +-0.005 / +0.010 +-0.004 at half the error, +0.005 +-0.003 / +0.003 +-0.002 at a
    quarter (the claimed covariance is scaled with the truth for cov; the diagonal prior is not). A constant bias would
-   stay at 0.04; the fall is close to the square of the error (ratios 0.32 and 0.11 against 0.25 and 0.06 expected,
-   with errors of 0.1 to 0.15 in the ratios). That is the signature of a second-order effect of the reference-track error
-   (the fit linearises the hit prediction around the reference line, which is off by about 5 mm and 2 mrad), not of a
-   hit-model mismatch. The mechanism is not isolated, and the prior comparison is unaffected because both priors share
-   the bias.
+   stay at 0.04. Including a run at twice the error (+0.117 +-0.022 / +0.112 +-0.018), the bias goes up by a factor of
+   2.7 to 3.3 per doubling of the error over four doublings, that is as the error to the power 1.5 to 1.7: between
+   linear and squared, nearer squared. It is a second-order effect of the reference-track error (the fit linearises the
+   hit prediction around the reference line, which is off by about 5 mm and 2 mrad), not a hit-model mismatch.
+
+   One specific explanation was tested and does not hold as the main cause. The global derivatives are computed on the
+   reference line (`Aligner.java`, `m.dg`), so the slope error multiplies the position error, and with a correlation
+   rho between them the product averages to rho sigma_x sigma_t, not zero, which would vanish at rho = 0. Noise-free,
+   nothing injected, same widths, 30 seeds (diag / cov): rho = -0.95 gives +0.044 +-0.010 / +0.034 +-0.007 mm, rho = -0.5
+   gives +0.036 +-0.010 / +0.028 +-0.007, and rho = 0 gives +0.027 +-0.009 / +0.021 +-0.007. The bias falls with |rho|
+   in the predicted direction but is still about 60 % of its size at rho = 0 (3 sigma from zero), so a correlation term
+   is at most part of it. What is left is a second-order effect that needs no correlation (for example a term in the
+   squared slope error). The mechanism is not isolated, and the prior comparison is unaffected because both priors share
+   the bias. A test that would separate it: compute the derivatives on the true line in the toy (the residual stays
+   relative to the reference line); a linearisation effect should then vanish.
 2. **The covariance prior has a smaller scatter** (0.038 to 0.047 mm against 0.044 to 0.068 mm for the diagonal prior)
    and its scatter does not depend on its scale for scale >= 0.19. That reproduces the qualitative behaviour on data
    (z insensitive to prior size under the covariance prior).
