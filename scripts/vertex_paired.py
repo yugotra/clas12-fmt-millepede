@@ -10,8 +10,8 @@ all sets; name only the sets being compared, so that a much worse table, e.g. th
 sample). A set outside --sample-sets is evaluated on the common sample tracks where its own refit passes.
 For every set the script prints the number of tracks, the median FMT-refit chi2, the median of vz_fmt - vz_dc (the
 offset of the whole distribution: the only one of the three numbers that sees a z shift of the alignment) and the
-68 % half-width of vz_fmt - vz_dc (blind to a shift), and for every set other than --ref the paired bootstrap
-difference of all three to the reference set (the same resampled tracks in every set). This measures the FMT
+68 % half-width of vz_fmt - vz_dc (blind to a shift), and for every set other than --ref the difference of all three
+to the reference set on the full sample, with the error from a paired bootstrap (the same resampled tracks in every set). This measures the FMT
 refit relative to the DC vertex, not absolute geometry: the DC vertex error is part of the width and its bias is
 part of the offset. An absolute answer needs the target walls (vertex_compare.py --edges, many more events).
 """
@@ -64,13 +64,16 @@ def main():
         ix = rng.choice(idx, len(idx))
         for k, d in D.items(): boots[k].append(stat(d, ix))
     boots = {k: np.array(v) for k, v in boots.items()}
+    ref_stat = np.array(stat(D[a.ref], idx)[:3])
     for k, d in D.items():
         c, m, w, nk = stat(d, idx)
         line = '  %-14s n %5d  median chi2 %5.2f  median dvz %+.4f cm  half-width %.3f cm' % (k, nk, c, m, w)
         if k != a.ref:
-            diff = boots[k][:, :3] - boots[a.ref][:, :3]
+            # the difference is the full-sample one; only its error comes from the paired bootstrap
+            diff = np.array([c, m, w]) - ref_stat
+            err = (boots[k][:, :3] - boots[a.ref][:, :3]).std(axis=0)
             line += '  | vs %s: dchi2 %+.2f+-%.2f, dmedian %+.4f+-%.4f, dwidth %+.4f+-%.4f' % (
-                a.ref, diff[:, 0].mean(), diff[:, 0].std(), diff[:, 1].mean(), diff[:, 1].std(), diff[:, 2].mean(), diff[:, 2].std())
+                a.ref, diff[0], err[0], diff[1], err[1], diff[2], err[2])
         print(line)
 
 
