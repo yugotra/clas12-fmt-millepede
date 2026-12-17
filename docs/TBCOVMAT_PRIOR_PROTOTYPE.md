@@ -178,8 +178,11 @@ What it shows:
    of the bias, and the part that depends on rho. What is left with true-line derivatives, +0.027 +-0.009 / +0.021
    +-0.008 mm (about 3 sigma), is the same as the rho = 0 result with reference-line derivatives, does not change
    between `mid` and `true`, and is the same for both priors. It is therefore not the derivative line, not the
-   correlation and not a hit-model mismatch (noise-free residuals are exactly zero); it may also be partly a
-   fluctuation, since it is only 3 sigma on 30 seeds. Its cause is not found.
+   correlation and not a hit-model mismatch (noise-free residuals are exactly zero). It is real: on 60 further
+   seeds (51 to 110, same options, no overlap with the 30 above) the true-line value is +0.0341 +-0.0064 mm (diag, 5.4
+   sigma) and +0.0283 +-0.0050 mm (cov, 5.7 sigma), against +0.0492 +-0.0063 and +0.0411 +-0.0050 for the reference line
+   on the same seeds (ref - true, paired: +0.0151 +-0.0005 and +0.0129 +-0.0001). The derivative line therefore accounts
+   for about 31 % of the bias on these seeds and 38 % on the first 30, and about two thirds remain. Its cause is not found.
 
    **It is not the cuts or the down-weighting.** `config/toy.properties` switches on `pede.chisqcut 30 6` and
    `outlierdownweighting 3` (off by default in pede), and the matching uses `match.maxChi2ndf` 15, a 10 mm window and the
